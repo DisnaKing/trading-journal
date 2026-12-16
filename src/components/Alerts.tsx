@@ -36,9 +36,11 @@ export function Alerts() {
           <AlertTriangle size={16} />
           <div className="alert-text">
             <strong>
-              {notice.kind === 'corrupt'
-                ? 'El fichero de datos estaba dañado y la aplicación ha arrancado vacía.'
-                : 'No se ha encontrado el fichero de datos y la aplicación ha arrancado vacía.'}
+              {!notice.stillDamaged
+                ? 'En un arranque anterior hubo un problema con tus datos. Si echas algo en falta, hay una copia.'
+                : notice.kind === 'corrupt'
+                  ? 'El fichero de datos estaba dañado y la aplicación ha arrancado vacía.'
+                  : 'No se ha encontrado el fichero de datos y la aplicación ha arrancado vacía.'}
             </strong>
             <span>
               {notice.damagedFile && (
