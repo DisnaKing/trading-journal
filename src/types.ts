@@ -213,14 +213,52 @@ export interface AppInfo {
   electron: string;
 }
 
+/** Los fallos esperados vuelven como texto en español, no como excepción. */
+export type Failure = { ok: false; error: string };
+
+/** Si la lectura falla (o el fichero estaba corrupto) la interfaz lo tiene que enseñar. */
+export type LoadResult =
+  | { ok: true; db: Database; recoveredFrom?: string }
+  | Failure;
+
+export type SaveResult = { ok: true; warnings: string[] } | Failure;
+
+/** Estado de la carpeta opcional para una segunda copia (solo en la aplicación de escritorio). */
+export interface ExternalStatus {
+  folder: string | null;
+  /** La subcarpeta propia dentro de la elegida: lo único que se escribe. */
+  copyDir: string | null;
+  /** Fecha ISO de la última copia correcta. */
+  lastOk: string | null;
+  error: string | null;
+  busy: boolean;
+}
+
+export type ExternalResult = { ok: true; canceled?: boolean; status?: ExternalStatus } | Failure;
+
+export type ExportResult = { ok: true; canceled?: boolean; path?: string } | Failure;
+
+export type ImportResult =
+  | { ok: true; canceled: true }
+  | { ok: true; canceled?: false; db: Database; warnings: string[] }
+  | Failure;
+
 export interface ElectronApi {
-  loadDb(): Promise<Database>;
-  saveDb(db: Database): Promise<boolean>;
+  loadDb(): Promise<LoadResult>;
+  saveDb(db: Database): Promise<SaveResult>;
   saveMedia(bytes: Uint8Array, mime: string | null, name: string | null): Promise<string>;
   pickImages(): Promise<string[]>;
   deleteMedia(url: string): Promise<boolean>;
-  exportBackup(db: Database): Promise<string | null>;
-  importBackup(): Promise<Database | null>;
+  exportBackup(db: Database): Promise<ExportResult>;
+  /** Recibe el estado actual para guardarlo antes de sustituirlo. La confirmación la pide el proceso principal. */
+  importBackup(currentDb: Database): Promise<ImportResult>;
+  getExternal(): Promise<ExternalStatus>;
+  chooseExternal(): Promise<ExternalResult>;
+  clearExternal(): Promise<ExternalResult>;
+  copyExternalNow(): Promise<ExternalResult>;
+  onBackupStatus(callback: (status: ExternalStatus) => void): () => void;
+  /** Al cerrar la ventana, el proceso principal pide vaciar lo pendiente; devuelve si quedó todo guardado. */
+  onFlushRequest(handler: () => Promise<boolean>): () => void;
   appInfo(): Promise<AppInfo>;
   openDataDir(): Promise<void>;
   confirm(opts: ConfirmOptions): Promise<boolean>;

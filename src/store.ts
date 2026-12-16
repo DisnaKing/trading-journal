@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import type { Account, Backtest, Database, Journal, Strategy, Trade } from './types';
+import type { Account, Backtest, Database, ExternalStatus, Journal, Strategy, Trade } from './types';
 import { storage } from './lib/storage';
+import { createSaver, type Saver } from './lib/saver';
 import { nowIso, uid } from './lib/id';
 
 const EMPTY_DB: Database = {
@@ -18,31 +19,18 @@ const EMPTY_DB: Database = {
    Cada cambio marca la base como sucia y se escribe a disco 400 ms
    despues, para no machacar el fichero en cada pulsacion de tecla. */
 
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let pending: Database | null = null;
+// Se crea con el store, porque necesita escribir el estado del guardado en él.
+let saver: Saver<Database> | null = null;
+// Si la lectura inicial falló, guardar encima podría destruir datos que sí existen.
+let savingBlocked = false;
 
-function scheduleSave(db: Database, onSaved: (at: string) => void) {
-  pending = db;
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    const snapshot = pending;
-    pending = null;
-    if (snapshot) {
-      storage.saveDb(snapshot).then(() => onSaved(nowIso()));
-    }
-  }, 400);
+function scheduleSave(db: Database) {
+  if (!savingBlocked) saver?.schedule(db);
 }
 
-/** Fuerza el guardado pendiente (al cerrar la ventana). */
-export function flushSave() {
-  if (saveTimer && pending) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    const snapshot = pending;
-    pending = null;
-    void storage.saveDb(snapshot);
-  }
+/** Guarda ya lo pendiente (al cerrar o recargar). Devuelve true si no queda nada sin guardar. */
+export function flushSave(): Promise<boolean> {
+  return saver ? saver.flush() : Promise.resolve(true);
 }
 
 /* ----------------------------- Store ----------------------------- */
@@ -63,11 +51,23 @@ interface State {
   db: Database;
   ready: boolean;
   lastSaved: string | null;
+  /** Mensaje si el último guardado falló; los cambios siguen en memoria y se reintenta solo. */
+  saveError: string | null;
+  /** Aviso de las copias locales (no impide guardar). */
+  backupWarning: string | null;
+  /** La lectura inicial falló: no se muestra nada ni se guarda. */
+  loadError: string | null;
+  /** Ruta del data.json corrupto que se apartó al arrancar. */
+  recoveredFrom: string | null;
+  external: ExternalStatus | null;
   view: View;
   /** null = todas las cuentas juntas. */
   activeAccountId: string | null;
 
   init(): Promise<void>;
+  retrySave(): Promise<void>;
+  dismissRecovered(): void;
+  setExternal(status: ExternalStatus): void;
   go(view: View): void;
   setActiveAccount(id: string | null): void;
 
@@ -99,25 +99,66 @@ export const useStore = create<State>((set, get) => {
   const mutate = (fn: (db: Database) => Database) => {
     set((state) => {
       const db = fn(state.db);
-      scheduleSave(db, (at) => set({ lastSaved: at }));
+      scheduleSave(db);
       return { db };
     });
   };
+
+  saver = createSaver<Database>({
+    save: (db) => storage.saveDb(db),
+    onChange: (state) =>
+      set({
+        saveError: state.error,
+        backupWarning: state.warnings[0] ?? null,
+        ...(state.savedAt ? { lastSaved: new Date(state.savedAt).toISOString() } : {}),
+      }),
+  });
 
   return {
     db: EMPTY_DB,
     ready: false,
     lastSaved: null,
+    saveError: null,
+    backupWarning: null,
+    loadError: null,
+    recoveredFrom: null,
+    external: null,
     view: { name: 'dashboard' },
     activeAccountId: null,
 
     async init() {
       const loaded = await storage.loadDb();
-      const db: Database = { ...EMPTY_DB, ...(loaded || {}) };
+      if (!loaded.ok) {
+        savingBlocked = true;
+        set({ ready: true, loadError: loaded.error });
+        return;
+      }
+      savingBlocked = false;
+      void storage.getExternal().then((external) => set({ external }));
+      storage.onBackupStatus((external) => set({ external }));
+      const db: Database = { ...EMPTY_DB, ...loaded.db };
       // La cuenta activa guardada puede haberse borrado entre sesiones.
       const saved = db.settings?.activeAccountId ?? null;
       const stillExists = saved && db.accounts.some((a) => a.id === saved);
-      set({ db, ready: true, activeAccountId: stillExists ? saved : null });
+      set({
+        db,
+        ready: true,
+        loadError: null,
+        recoveredFrom: loaded.recoveredFrom ?? null,
+        activeAccountId: stillExists ? saved : null,
+      });
+    },
+
+    async retrySave() {
+      await flushSave();
+    },
+
+    dismissRecovered() {
+      set({ recoveredFrom: null });
+    },
+
+    setExternal(external) {
+      set({ external });
     },
 
     go(view) {
@@ -263,7 +304,7 @@ export const useStore = create<State>((set, get) => {
     replaceDb(db) {
       const merged: Database = { ...EMPTY_DB, ...db };
       set({ db: merged, activeAccountId: null });
-      scheduleSave(merged, (at) => set({ lastSaved: at }));
+      scheduleSave(merged);
     },
   };
 });
