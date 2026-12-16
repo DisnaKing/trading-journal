@@ -79,12 +79,35 @@ En `%APPDATA%\Trading Journal`:
 
 - `data.json` — cuentas, estrategias, operaciones, backtests y entradas del diario
 - `media/` — las imágenes que pegas o arrastras, copiadas a disco
-- `backups/` — una copia automática al día, guardando las 15 más recientes
+- `config.json` — ajustes de esta instalación (por ahora, la carpeta de la segunda copia). No viaja al exportar ni al importar
+- `backups/` — las copias automáticas:
+  - `data-FECHA.json`: cómo estaban los datos **antes del primer guardado del día**. Si borras algo por error, aquí
+    está lo de antes.
+  - `data-FECHA-ultima.json`: lo **último guardado** ese día.
+  - `media/`: copia de todas las capturas. Las capturas nunca se borran de aquí automáticamente.
+  - Se conservan los 15 días más recientes. `corrupto-*.json` (un `data.json` dañado que se apartó) y
+    `antes-de-importar-*.json` (el estado previo a cada importación) no se borran nunca.
 
-Desde **Ajustes** puedes abrir esa carpeta, exportar una copia de seguridad a
-donde quieras e importarla de vuelta. El botón de datos de ejemplo llena la
-aplicación con una cuenta ficticia para ver cómo queda todo con contenido; lo
-que ya tengas no se toca.
+Las fechas son las de tu ordenador (hora local).
+
+Desde **Ajustes** puedes:
+
+- **Abrir la carpeta de datos.**
+- **Exportar copia**: eliges una carpeta y se crea dentro `trading-journal-FECHA-HORA` con `data.json` y `media/`.
+- **Importar copia**: acepta esa carpeta (su `data.json`) o cualquier `.json` suelto, incluidos los de `backups/`.
+  Si hay una carpeta `media/` junto al fichero, se copian las capturas que falten. Antes de sustituir nada se pide
+  confirmación y se guarda el estado actual en `backups/antes-de-importar-FECHA-HORA.json`. Si el fichero no es una
+  copia válida se avisa y no se cambia nada.
+- **Segunda copia**: elige una carpeta (por ejemplo, de la nube) y en cada guardado se copia allí lo mismo que en
+  `backups/` (los dos ficheros del día y las capturas). Todo va a una subcarpeta propia, `Trading Journal - copias`;
+  no se toca nada más de la carpeta elegida. No se admite la carpeta de datos ni una que esté dentro o la contenga. Si la
+  carpeta no está disponible, la aplicación sigue guardando con normalidad y te avisa. "Quitar" deja de copiar sin
+  borrar nada.
+
+Si falla un guardado, aparece un aviso que no se quita hasta que se guarda bien, con un botón **Reintentar**; los
+cambios siguen en pantalla y la aplicación lo reintenta sola. Al cerrar la ventana espera a terminar de guardar. Si
+`data.json` está dañado, la aplicación lo aparta, te dice dónde y puedes importar la última copia desde Ajustes. El
+botón de datos de ejemplo llena la aplicación con una cuenta ficticia; lo que ya tengas no se toca.
 
 ## Cómo se calculan las cifras
 

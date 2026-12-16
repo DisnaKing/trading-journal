@@ -5,6 +5,7 @@ import { flushSave, useCurrency, useInitialBalance, useStore, type View } from '
 import { Sidebar } from './components/Sidebar';
 import { TradeForm, type TradeDraft } from './components/TradeForm';
 import { Toast } from './components/ui';
+import { Alerts } from './components/Alerts';
 import { Dashboard } from './views/Dashboard';
 import { Trades } from './views/Trades';
 import { Accounts } from './views/Accounts';
@@ -15,6 +16,7 @@ import { Journals } from './views/Journals';
 import { JournalEditor } from './views/JournalEditor';
 import { Stats } from './views/Stats';
 import { Settings } from './views/Settings';
+import { storage } from './lib/storage';
 
 const TITLES: Record<View['name'], string> = {
   dashboard: 'Resumen',
@@ -36,6 +38,7 @@ type Editing = { trade?: Trade; backtestId: string | null } | null;
 
 export default function App() {
   const ready = useStore((s) => s.ready);
+  const loadError = useStore((s) => s.loadError);
   const init = useStore((s) => s.init);
   const view = useStore((s) => s.view);
   const db = useStore((s) => s.db);
@@ -58,10 +61,15 @@ export default function App() {
     void init();
   }, [init]);
 
-  // Al cerrar la ventana se escribe lo que quedara pendiente.
+  // Al recargar se intenta escribir lo pendiente; al cerrar, main pide vaciarlo y espera el resultado.
   useEffect(() => {
-    window.addEventListener('beforeunload', flushSave);
-    return () => window.removeEventListener('beforeunload', flushSave);
+    const onUnload = () => void flushSave();
+    window.addEventListener('beforeunload', onUnload);
+    const stopFlush = storage.onFlushRequest(flushSave);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      stopFlush();
+    };
   }, []);
 
   // Cada seccion empieza por arriba, sin heredar el scroll de la anterior.
@@ -100,6 +108,33 @@ export default function App() {
     return (
       <div style={{ display: 'grid', placeItems: 'center', height: '100vh' }} className="faint">
         Cargando…
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div style={{ display: 'grid', placeItems: 'center', height: '100vh', padding: 24 }}>
+        <div className="card" style={{ maxWidth: 560 }}>
+          <div className="card-head">
+            <h3>No se han podido leer tus datos</h3>
+          </div>
+          <p className="dim" style={{ fontSize: 13, marginTop: 0 }}>
+            {loadError}
+          </p>
+          <p className="dim" style={{ fontSize: 13 }}>
+            Para no pisar nada, la aplicación no guarda cambios hasta que se pueda leer el fichero. Cierra otros
+            programas que lo usen, comprueba los permisos de la carpeta y vuelve a intentarlo.
+          </p>
+          <div className="row wrap">
+            <button className="btn btn-primary" onClick={() => void init()}>
+              Reintentar
+            </button>
+            <button className="btn" onClick={() => void storage.openDataDir()}>
+              Abrir carpeta de datos
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -223,6 +258,8 @@ export default function App() {
           onClose={() => setEditing(null)}
         />
       )}
+
+      <Alerts />
 
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}
     </div>

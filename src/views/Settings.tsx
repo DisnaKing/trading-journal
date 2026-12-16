@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, FolderOpen, Moon, Sun, Upload, Sparkles } from 'lucide-react';
+import { Cloud, Download, FolderOpen, Moon, Sun, Upload, Sparkles } from 'lucide-react';
 import { useStore } from '../store';
 import { storage, isElectron } from '../lib/storage';
 import { seedDemoData } from '../lib/demo';
@@ -8,6 +8,9 @@ import type { AppInfo } from '../types';
 export function Settings({ onToast }: { onToast: (message: string) => void }) {
   const db = useStore((s) => s.db);
   const replaceDb = useStore((s) => s.replaceDb);
+  const external = useStore((s) => s.external);
+  const setExternal = useStore((s) => s.setExternal);
+  const [externalBusy, setExternalBusy] = useState(false);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>(
     () => (localStorage.getItem('tj-theme') as 'dark' | 'light') || 'dark'
@@ -21,6 +24,19 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('tj-theme', theme);
   }, [theme]);
+
+  const runExternal = async (action: () => ReturnType<typeof storage.chooseExternal>, done: string) => {
+    setExternalBusy(true);
+    try {
+      const res = await action();
+      if (!res.ok) return onToast(res.error);
+      if (res.status) setExternal(res.status);
+      if (res.canceled) return;
+      onToast(res.status?.error ? 'La copia no se ha podido hacer' : done);
+    } finally {
+      setExternalBusy(false);
+    }
+  };
 
   const counts = {
     accounts: db.accounts.length,
@@ -111,8 +127,9 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
           <button
             className="btn"
             onClick={async () => {
-              const path = await storage.exportBackup(db);
-              if (path) onToast('Copia de seguridad guardada');
+              const res = await storage.exportBackup(db);
+              if (!res.ok) return onToast(res.error);
+              if (!res.canceled) onToast('Copia exportada con sus capturas');
             }}
           >
             <Download size={14} /> Exportar copia
@@ -120,18 +137,12 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
           <button
             className="btn"
             onClick={async () => {
-              const imported = await storage.importBackup();
-              if (!imported) return;
-              const ok = await storage.confirm({
-                title: 'Importar copia',
-                message: '¿Sustituir todos los datos actuales?',
-                detail: `Se reemplazarán ${counts.trades} operaciones y ${counts.journals} entradas por las del fichero.`,
-                confirmLabel: 'Sustituir',
-              });
-              if (ok) {
-                replaceDb(imported);
-                onToast('Datos importados');
-              }
+              // La confirmación y la copia del estado actual las hace el proceso principal.
+              const res = await storage.importBackup(db);
+              if (!res.ok) return onToast(res.error);
+              if (res.canceled) return;
+              replaceDb(res.db);
+              onToast(res.warnings.length ? res.warnings[0] : 'Datos importados');
             }}
           >
             <Upload size={14} /> Importar copia
@@ -139,10 +150,90 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
         </div>
 
         <p className="faint" style={{ fontSize: 11.5, marginTop: 12, marginBottom: 0 }}>
-          La aplicación guarda una copia automática cada día en la subcarpeta <code>backups</code>, y conserva las 15
-          más recientes.
+          En la subcarpeta <code>backups</code> se guardan, por día, cómo estaban los datos antes del primer guardado
+          (<code>data-FECHA.json</code>) y lo último que guardaste (<code>data-FECHA-ultima.json</code>), junto con
+          las capturas. Se conservan los 15 días más recientes. Exportar crea una carpeta con los datos y las
+          capturas; importar acepta esa carpeta o cualquier fichero .json de copia.
         </p>
       </div>
+
+      {isElectron && (
+        <div className="card">
+          <div className="card-head">
+            <h3>Segunda copia</h3>
+            <span className="card-sub spacer">Por ejemplo, en una carpeta de la nube</span>
+          </div>
+          <p className="dim" style={{ fontSize: 13, marginTop: 0 }}>
+            Además de la carpeta de datos, la aplicación puede copiar todo a otro sitio cada vez que guardas. Dentro de
+            la carpeta que elijas solo escribe en una subcarpeta propia llamada <code>Trading Journal - copias</code>.
+          </p>
+
+          {external?.folder ? (
+            <div style={{ fontSize: 12.5 }}>
+              <div className="faint">Carpeta elegida</div>
+              <code
+                style={{
+                  display: 'block',
+                  marginTop: 4,
+                  padding: '8px 10px',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border-soft)',
+                  fontSize: 11.5,
+                  wordBreak: 'break-all',
+                }}
+              >
+                {external.folder}
+              </code>
+              <div style={{ marginTop: 8 }}>
+                Última copia correcta:{' '}
+                {external.lastOk ? new Date(external.lastOk).toLocaleString('es-ES') : 'todavía ninguna'}
+              </div>
+              {external.error && (
+                <div className="neg" style={{ marginTop: 4 }}>
+                  {external.error}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>
+              Todavía no hay ninguna carpeta elegida.
+            </p>
+          )}
+
+          <div className="row wrap" style={{ marginTop: 14 }}>
+            <button
+              className="btn"
+              disabled={externalBusy}
+              onClick={() => runExternal(() => storage.chooseExternal(), 'Segunda copia activada')}
+            >
+              <Cloud size={14} /> {external?.folder ? 'Cambiar carpeta' : 'Elegir carpeta para una segunda copia'}
+            </button>
+            {external?.folder && (
+              <>
+                <button
+                  className="btn"
+                  disabled={externalBusy || external.busy}
+                  onClick={() => runExternal(() => storage.copyExternalNow(), 'Copia hecha')}
+                >
+                  Copiar ahora
+                </button>
+                <button
+                  className="btn btn-danger"
+                  disabled={externalBusy}
+                  onClick={() => runExternal(() => storage.clearExternal(), 'Segunda copia desactivada')}
+                >
+                  Quitar
+                </button>
+              </>
+            )}
+          </div>
+          {external?.folder && (
+            <p className="faint" style={{ fontSize: 11.5, marginTop: 10, marginBottom: 0 }}>
+              Quitar solo deja de copiar; no borra nada de esa carpeta.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="card">
         <div className="card-head">
