@@ -77,6 +77,20 @@ async function renameRetry(from, to) {
   }
 }
 
+// Un fichero bloqueado un instante (antivirus, nube) no es un fichero roto: se reintenta antes de rendirse.
+async function retryBusy(fn) {
+  const waits = [25, 75, 200];
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (!RETRY_CODES.has(err.code) || i >= waits.length) throw err;
+      await sleep(waits[i]);
+    }
+  }
+}
+const readRetry = (file) => retryBusy(() => fsp.readFile(file, 'utf8'));
+
 async function syncFile(file, flag) {
   const handle = await fsp.open(file, flag);
   try {
@@ -112,7 +126,7 @@ async function atomicWrite(file, data, { tag = '', check = null } = {}) {
 async function atomicCopy(src, dest, { tag = '', check = null } = {}) {
   const tmp = tmpName(dest, tag);
   try {
-    await fsp.copyFile(src, tmp);
+    await retryBusy(() => fsp.copyFile(src, tmp));
     await fsp.chmod(tmp, 0o666); // si el origen es de solo lectura, el temporal no puede serlo
     await syncFile(tmp, 'r+');
     if (check) check();
@@ -147,12 +161,16 @@ function isStoredDb(value) {
 }
 
 /** La copia legible más reciente: si la última está rota, se pasa a la siguiente. */
-async function firstValidBackup(files) {
-  for (const file of files) {
-    try {
-      if (isStoredDb(JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, '')))) return file;
-    } catch {}
+async function isValidBackup(file) {
+  try {
+    return isStoredDb(JSON.parse((await readRetry(file)).replace(/^\uFEFF/, '')));
+  } catch {
+    return false; // ilegible o inválido: para elegir qué señalar da igual
   }
+}
+
+async function firstValidBackup(files) {
+  for (const file of files) if (await isValidBackup(file)) return file;
   return null;
 }
 
@@ -165,7 +183,7 @@ async function readDb(dirs, known = null) {
   await ensureDirs(dirs);
   let raw;
   try {
-    raw = await fsp.readFile(dirs.dataFile, 'utf8');
+    raw = await readRetry(dirs.dataFile);
   } catch (err) {
     if (err.code !== 'ENOENT') throw err; // permisos, disco, etc.: no es una base vacía
     return { db: emptyDb(), missing: true };
@@ -265,6 +283,9 @@ async function setAside(file, dir, now, opts = {}) {
   let target = path.join(dir, `${base}.json`);
   for (let n = 2; await exists(target); n++) target = path.join(dir, `${base}-${n}.json`);
   await atomicCopy(file, target, opts);
+  // El rescate conserva la fecha de lo que contiene: así se sabe cuál es más reciente.
+  const info = await fsp.stat(file).catch(() => null);
+  if (info) await fsp.utimes(target, info.atime, info.mtime).catch(() => {});
   return target;
 }
 
@@ -327,16 +348,17 @@ async function saveLocal(dirs, db, now, ctx = { pre: null, rescue: false }) {
   await attempt('Copia del estado anterior', () => savePreState(dirs, stamp, ctx));
   const ultima = path.join(dirs.backupDir, `data-${stamp}-ultima.json`);
   let canOverwrite = true;
+  let rescuePath = null;
   if (ctx.rescue) {
-    canOverwrite = await attempt('No se ha pisado la copia del día porque no se ha podido apartar', () =>
-      setAside(ultima, dirs.backupDir, now)
-    );
+    canOverwrite = await attempt('No se ha pisado la copia del día porque no se ha podido apartar', async () => {
+      rescuePath = await setAside(ultima, dirs.backupDir, now);
+    });
   }
   await atomicWrite(dirs.dataFile, text);
   const savedAt = now().toISOString(); // fecha del contenido: sirve para saber si la copia externa va atrasada
   if (canOverwrite) await attempt('Copia del día', () => atomicWrite(ultima, text));
   await attempt('Limpieza de copias antiguas', () => rotate(dirs.backupDir));
-  return { text, warnings, savedAt, rescued: ctx.rescue && canOverwrite };
+  return { text, warnings, savedAt, rescued: ctx.rescue && canOverwrite, rescuePath };
 }
 
 /* --------------------------- Carpeta externa --------------------------- */
@@ -527,6 +549,7 @@ function createManager({
   now = () => new Date(),
   onExternalStatus = () => {},
   onWarning = () => {},
+  onNotice = () => {},
   externalIdleMs = EXTERNAL_IDLE_MS,
   externalTimeoutMs = EXTERNAL_TIMEOUT_MS,
 }) {
@@ -739,28 +762,60 @@ function createManager({
     } catch {}
   }
 
+  const todayUltima = () => path.join(dirs.backupDir, `data-${dayStamp(now())}-ultima.json`);
+
   /**
    * Con data.json corrupto o ausente, la "ultima" de hoy puede ser lo último bueno y el
-   * primer guardado la pisaría. Se copia ya (sin mover nada) a rescate-FECHA-HORA.json,
-   * un nombre que no rota, y el aviso señala esa copia. Si hoy no hay "ultima", se señala
-   * la copia válida más reciente, que ningún guardado va a tocar.
+   * primer guardado la pisaría. Si existe, SIEMPRE se intenta copiar (sin mover nada) a
+   * rescate-FECHA-HORA.json, un nombre que no rota. Si no se consigue, sea cual sea el
+   * motivo (bloqueada, ilegible, rota), ctx.rescue queda activo: al guardar se vuelve a
+   * intentar y, si no se puede, no se pisa. El aviso señala el rescate si su contenido es
+   * válido; si no, la copia válida más reciente, que ningún guardado va a tocar.
    */
   async function planNotice(kind, damagedFile) {
-    const files = await backupCandidates(dirs);
-    const best = await firstValidBackup(files);
-    if (kind === 'missing' && !best) return null; // instalación nueva: nada que avisar
-    let backup = best;
+    const ultima = todayUltima();
+    const hasToday = await exists(ultima);
+    let rescued = null;
     ctx.rescue = false;
-    if (best && best === path.join(dirs.backupDir, `data-${dayStamp(now())}-ultima.json`)) {
+    if (hasToday) {
       try {
-        backup = await setAside(best, dirs.backupDir, now);
+        rescued = await setAside(ultima, dirs.backupDir, now);
       } catch {
-        ctx.rescue = true; // se vuelve a intentar al guardar, y sin apartarla no se pisa
+        ctx.rescue = true;
       }
     }
+    const others = (await backupCandidates(dirs)).filter((f) => f !== ultima && f !== rescued);
+    const backup = rescued && (await isValidBackup(rescued)) ? rescued : await firstValidBackup(others);
+    if (kind === 'missing' && !backup && !hasToday) return null; // instalación nueva: nada que avisar
     rescueExternal = true;
     pristine = true;
     return { kind, damagedFile, backup };
+  }
+
+  /** Un rescate nuevo sustituye al que señalaba el aviso si es válido y más reciente. */
+  async function adoptRescue(rescue) {
+    if (!notice || !rescue || !(await isValidBackup(rescue))) return;
+    const current = notice.backup;
+    const newer = async () => {
+      if (!current || current === todayUltima() || !(await exists(current))) return true;
+      const [a, b] = await Promise.all([fsp.stat(rescue), fsp.stat(current)]);
+      return a.mtimeMs > b.mtimeMs;
+    };
+    if (await newer().catch(() => false)) {
+      notice = { ...notice, backup: rescue };
+      await saveMarker();
+      onNotice({ ...notice, stillDamaged: false });
+    }
+  }
+
+  /** La marca de rescate seguía activa de un arranque anterior: se vuelve a intentar ya. */
+  async function retryPendingRescue() {
+    try {
+      const rescue = await setAside(todayUltima(), dirs.backupDir, now);
+      ctx.rescue = false;
+      await saveMarker();
+      await adoptRescue(rescue);
+    } catch {} // se reintenta al guardar
   }
 
   return {
@@ -768,22 +823,28 @@ function createManager({
 
     async load() {
       await loadConfig();
-      await loadMarker();
       const result = await enqueue(async () => {
         try {
+          await loadMarker();
           const r = await readDb(dirs, notice && notice.kind === 'corrupt' ? notice.damagedFile : null);
           blocked = null;
-          if (r.recoveredFrom || r.missing) {
+          const damaged = Boolean(r.recoveredFrom || r.missing);
+          if (damaged) {
             const kind = r.recoveredFrom ? 'corrupt' : 'missing';
             const same =
               notice && pristine && notice.kind === kind && (!notice.backup || (await exists(notice.backup)));
             if (!same) notice = await planNotice(kind, r.recoveredFrom || null);
+            else if (ctx.rescue) await retryPendingRescue();
             await saveMarker();
-          } else if (notice && notice.backup && !(await exists(notice.backup))) {
-            notice = null; // la copia señalada ya no está
-            await saveMarker();
+          } else {
+            if (ctx.rescue) await retryPendingRescue();
+            if (notice && notice.backup && !(await exists(notice.backup))) {
+              notice = null; // la copia señalada ya no está
+              await saveMarker();
+            }
           }
-          return notice ? { ...r, notice } : r;
+          // stillDamaged: data.json sigue sin poder leerse (la app ha arrancado vacía) o ya carga bien.
+          return notice ? { ...r, notice: { ...notice, stillDamaged: damaged } } : r;
         } catch (err) {
           blocked = `No se ha podido leer data.json: ${errText(err)}`;
           throw new UserError(blocked);
@@ -805,12 +866,13 @@ function createManager({
       return enqueue(async () => {
         if (blocked) throw new UserError(`No se guarda para no pisar datos que no se han podido leer. ${blocked}`);
         if (!looksLikeDb(db)) throw new UserError('Los datos a guardar no son válidos.');
-        const { text, warnings, savedAt, rescued } = await saveLocal(dirs, db, now, ctx);
+        const { text, warnings, savedAt, rescued, rescuePath } = await saveLocal(dirs, db, now, ctx);
         if (rescued || pristine) {
           if (rescued) ctx.rescue = false;
           pristine = false;
           await saveMarker();
         }
+        if (rescuePath) await adoptRescue(rescuePath);
         queueLocalMedia();
         queueExternal(text, savedAt);
         return { warnings };
