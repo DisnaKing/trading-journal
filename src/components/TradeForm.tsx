@@ -156,6 +156,9 @@ export function TradeForm({
   }, [account, allTrades, trade?.id]);
 
   const { hasInvalid, Provider } = useNumberValidity();
+  // Al pulsar una calculadora se remonta su campo: rehace el texto aunque el valor no cambie.
+  const [pnlKey, setPnlKey] = useState(0);
+  const [riskKey, setRiskKey] = useState(0);
   const warnings: string[] = tradeWarnings({ ...draft, stillOpen });
   if (strategy) {
     const { risk } = strategy;
@@ -357,6 +360,7 @@ export function TradeForm({
             >
               <div className="row" style={{ gap: 6 }}>
                 <NumberInput
+                  key={pnlKey}
                   kind="amount"
                   value={stillOpen ? 0 : draft.pnl}
                   onChange={(v) => {
@@ -370,6 +374,7 @@ export function TradeForm({
                     title="Recalcular desde los precios"
                     onClick={() => {
                       setPnlManual(false);
+                      setPnlKey((k) => k + 1);
                       set('pnl', computed);
                     }}
                   >
@@ -388,12 +393,15 @@ export function TradeForm({
               }
             >
               <div className="row" style={{ gap: 6 }}>
-                <NumberInput kind="amount" value={draft.riskAmount} onChange={(v) => set('riskAmount', v)} />
+                <NumberInput key={riskKey} kind="amount" value={draft.riskAmount} onChange={(v) => set('riskAmount', v)} />
                 {riskFromStop !== null && (
                   <button
                     className="btn btn-icon"
                     title="Usar el riesgo del stop"
-                    onClick={() => set('riskAmount', Number(riskFromStop.toFixed(2)))}
+                    onClick={() => {
+                      setRiskKey((k) => k + 1);
+                      set('riskAmount', Number(riskFromStop.toFixed(2)));
+                    }}
                   >
                     <Calculator size={15} />
                   </button>

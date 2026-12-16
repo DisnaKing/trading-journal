@@ -89,3 +89,20 @@ test('ayuda bajo el campo', () => {
   assert.equal(formatSpanish(1234567.891234), '1.234.567,891234');
   assert.equal(formatSpanish(-5321), '-5.321');
 });
+
+test('espacios: solo miles en grupos de 3, tambien duros', () => {
+  for (const k of ['price', 'amount'] as const) {
+    assert.equal(p('1 000 000', k), 1000000);
+    assert.equal(p('1 000,50', k), 1000.5);
+    assert.equal(p('1\u00a0000\u202f000', k), 1000000);
+    assert.equal(p('-1 000', k), -1000);
+    assert.equal(p(' 12,5 ', k), 12.5);
+    for (const bad of ['1 5', '100 20', '1 0000', '1000 000', '1 000,5 0', '1 000,5,5', '12 345 6', '1\t000']) {
+      assert.ok(Number.isNaN(p(bad, k)), bad);
+    }
+  }
+  assert.equal(numberHint('1 000 000', 'amount')?.text, 'Se guardará: 1.000.000');
+  assert.equal(numberHint('1 000,50', 'price')?.text, 'Se guardará: 1.000,5');
+  assert.equal(numberHint('1\u00a0000', 'price')?.text, 'Se guardará: 1.000');
+  assert.equal(numberHint(' 12,5 ', 'price'), null);
+});

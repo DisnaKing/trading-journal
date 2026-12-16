@@ -25,7 +25,7 @@ export function tradeWarnings(t: TradeCheck): string[] {
     const below = long ? 'por debajo' : 'por encima';
     const rel = (price: number) =>
       price === t.entryPrice ? 'igual que' : price > t.entryPrice! ? 'por encima de' : 'por debajo de';
-    if (has(t.stopLoss) && (long ? t.stopLoss >= t.entryPrice : t.stopLoss <= t.entryPrice)) {
+    if (has(t.stopLoss) && (long ? t.stopLoss > t.entryPrice : t.stopLoss < t.entryPrice)) {
       out.push(`El stop está ${rel(t.stopLoss)} la entrada, y en ${action} debería estar ${below}.`);
     }
     if (has(t.takeProfit) && (long ? t.takeProfit <= t.entryPrice : t.takeProfit >= t.entryPrice)) {

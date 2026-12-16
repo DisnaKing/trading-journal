@@ -27,7 +27,7 @@ test('regresion: venta con objetivo por encima de la entrada', () => {
 
 test('largo: stop arriba o igual, objetivo abajo o igual', () => {
   assert.match(tradeWarnings({ ...base, stopLoss: 101 })[0], /stop/);
-  assert.match(tradeWarnings({ ...base, stopLoss: 100 })[0], /igual que la entrada/);
+  assert.deepEqual(tradeWarnings({ ...base, stopLoss: 100 }), []); // stop a la entrada es habitual
   assert.match(tradeWarnings({ ...base, takeProfit: 99 })[0], /objetivo/);
   assert.match(tradeWarnings({ ...base, takeProfit: 100 })[0], /igual que la entrada/);
 });
@@ -36,7 +36,7 @@ test('corto: al reves', () => {
   const s = { ...base, direction: 'short' as const, stopLoss: 105, takeProfit: 90 };
   assert.match(tradeWarnings({ ...s, stopLoss: 99 })[0], /El stop está por debajo de la entrada, y en una venta debería estar por encima/);
   assert.match(tradeWarnings({ ...s, takeProfit: 101 })[0], /objetivo/);
-  assert.match(tradeWarnings({ ...s, stopLoss: 100 })[0], /stop/);
+  assert.deepEqual(tradeWarnings({ ...s, stopLoss: 100 }), []);
 });
 
 test('entrada 0 o vacia no da avisos de lado; stop/objetivo vacios tampoco', () => {
