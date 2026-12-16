@@ -35,6 +35,7 @@ function getManager() {
       userDir: userDir(),
       onExternalStatus: (status) => send('backup:status', status),
       onWarning: (message) => send('backup:warning', message),
+      onNotice: (notice) => send('notice:update', notice),
     });
   }
   return manager;

@@ -222,6 +222,8 @@ export interface RecoveryNotice {
   /** El data.json dañado, apartado en backups/. */
   damagedFile: string | null;
   backup: string | null;
+  /** true: data.json sigue sin poder leerse y la aplicación ha arrancado vacía; false: ya carga bien. */
+  stillDamaged: boolean;
 }
 
 /** Si la lectura falla (o el fichero estaba corrupto) la interfaz lo tiene que enseñar. */
@@ -271,6 +273,8 @@ export interface ElectronApi {
   onBackupWarning(callback: (message: string | null) => void): () => void;
   /** Al cerrar la ventana, el proceso principal pide vaciar lo pendiente; devuelve si quedó todo guardado. */
   onFlushRequest(handler: () => Promise<boolean>): () => void;
+  /** El aviso cambia (p. ej. al apartarse un rescate al guardar). */
+  onNotice(callback: (notice: RecoveryNotice) => void): () => void;
   /** Descarta el aviso de recuperación (ya no se enseña al reabrir). */
   dismissNotice(): Promise<void>;
   appInfo(): Promise<AppInfo>;

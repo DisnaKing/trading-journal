@@ -873,3 +873,139 @@ test('una pasada externa abandonada por tiempo no escribe encima de una más nue
     await cleanup(sb);
   }
 });
+
+/* ------- La "ultima" de hoy bloqueada (EBUSY) al cargar con data.json dañado ------- */
+
+/** Simula una "ultima" bloqueada por otro programa: lecturas y copias fallan con EBUSY. */
+function lockUltima({ failures = Infinity } = {}) {
+  const real = { readFile: fs.readFile, copyFile: fs.copyFile };
+  let left = failures;
+  const busy = () => Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+  const hit = (p) => String(p).endsWith('-ultima.json') && left-- > 0;
+  fs.readFile = async (p, ...rest) => {
+    if (hit(p)) throw busy();
+    return real.readFile(p, ...rest);
+  };
+  fs.copyFile = async (src, ...rest) => {
+    if (hit(src)) throw busy();
+    return real.copyFile(src, ...rest);
+  };
+  return () => Object.assign(fs, real);
+}
+const tradesIn = async (f) => (await readJson(f)).trades.length;
+const damage = {
+  corrupta: (sb) => fs.writeFile(sb.dirs.dataFile, '{ roto'),
+  ausente: (sb) => fs.rm(sb.dirs.dataFile),
+};
+
+for (const [kind, hurt] of Object.entries(damage)) {
+  test(`"ultima" bloqueada de forma permanente al cargar con data.json ${kind}: no se pierde el trabajo del día`, async () => {
+    const sb = await sandbox();
+    let unlock = () => {};
+    try {
+      const now = at(2026, 3, 1);
+      const m0 = db.createManager({ userDir: sb.userDir, now });
+      await m0.save(sample(5));
+      await m0.setExternal(sb.cloud);
+      await m0.settle();
+      await fs.mkdir(sb.dirs.backupDir, { recursive: true });
+      await fs.writeFile(path.join(sb.dirs.backupDir, 'data-2026-02-28-ultima.json'), JSON.stringify(sample(2)));
+      await hurt(sb);
+
+      const notices = [];
+      unlock = lockUltima();
+      const m = db.createManager({ userDir: sb.userDir, now, onNotice: (n) => notices.push(n) });
+      const loaded = await m.load();
+      assert.ok(loaded.notice, 'debe haber aviso');
+      const { warnings } = await m.save(sample(0)); // sigue bloqueada: no se pisa y se avisa
+      assert.ok(warnings.some((w) => /apartar|rescate/i.test(w)));
+      unlock();
+      await m.settle(); // la pasada externa también termina antes de "cerrar"
+      const ultima = path.join(sb.dirs.backupDir, 'data-2026-03-01-ultima.json');
+      assert.equal(await tradesIn(ultima), 5);
+
+      // Se cierra y se reabre con la copia ya accesible: se aparta y el aviso la señala.
+      const m2 = db.createManager({ userDir: sb.userDir, now, onNotice: (n) => notices.push(n) });
+      const reopened = await m2.load();
+      assert.match(path.basename(reopened.notice.backup), /^rescate-/);
+      assert.equal(await tradesIn(reopened.notice.backup), 5);
+      await m2.save(sample(1));
+      await m2.settle();
+      assert.equal(await tradesIn(ultima), 1);
+      assert.equal(await tradesIn(reopened.notice.backup), 5); // las operaciones siguen en algún fichero
+      const copy = path.join(sb.cloud, db.EXTERNAL_SUBDIR);
+      const [ext] = await rescues(copy);
+      assert.ok(ext, 'también en la copia externa');
+      assert.equal(await tradesIn(path.join(copy, ext)), 5);
+    } finally {
+      unlock();
+      await cleanup(sb);
+    }
+  });
+
+  test(`"ultima" bloqueada solo un momento al cargar con data.json ${kind}: se aparta tras reintentar`, async () => {
+    const sb = await sandbox();
+    let unlock = () => {};
+    try {
+      const now = at(2026, 3, 1);
+      await db.createManager({ userDir: sb.userDir, now }).save(sample(5));
+      await hurt(sb);
+      unlock = lockUltima({ failures: 2 });
+      const m = db.createManager({ userDir: sb.userDir, now });
+      const { notice } = await m.load();
+      unlock();
+      assert.match(path.basename(notice.backup), /^rescate-/);
+      assert.equal(await tradesIn(notice.backup), 5);
+      const { warnings } = await m.save(sample(0));
+      assert.deepEqual(warnings, []);
+      assert.equal(await tradesIn(notice.backup), 5);
+    } finally {
+      unlock();
+      await cleanup(sb);
+    }
+  });
+}
+
+test('si el rescate se hace al guardar, el aviso pasa a señalarlo sin recargar', async () => {
+  const sb = await sandbox();
+  let unlock = () => {};
+  try {
+    const now = at(2026, 3, 1);
+    await db.createManager({ userDir: sb.userDir, now }).save(sample(5));
+    await fs.writeFile(path.join(sb.dirs.backupDir, 'data-2026-02-28-ultima.json'), JSON.stringify(sample(2)));
+    await fs.writeFile(sb.dirs.dataFile, '{ roto');
+    const notices = [];
+    unlock = lockUltima();
+    const m = db.createManager({ userDir: sb.userDir, now, onNotice: (n) => notices.push(n) });
+    const first = (await m.load()).notice;
+    unlock(); // el bloqueo se levanta antes de guardar
+    await m.save(sample(0));
+    const last = notices.at(-1);
+    assert.ok(last, 'la interfaz debe recibir el aviso nuevo');
+    assert.match(path.basename(last.backup), /^rescate-/);
+    assert.equal(await tradesIn(last.backup), 5);
+    assert.notEqual(last.backup, first.backup);
+    assert.equal(last.stillDamaged, false);
+    // Persistente: al reabrir sigue señalando lo mejor.
+    assert.equal((await db.createManager({ userDir: sb.userDir, now }).load()).notice.backup, last.backup);
+  } finally {
+    unlock();
+    await cleanup(sb);
+  }
+});
+
+test('si data.json carga bien al reabrir (repuesto a mano), el aviso no dice que está dañado ahora', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    await db.createManager({ userDir: sb.userDir, now }).save(sample(5));
+    await fs.writeFile(sb.dirs.dataFile, '{ roto');
+    assert.equal((await db.createManager({ userDir: sb.userDir, now }).load()).notice.stillDamaged, true);
+    await fs.writeFile(sb.dirs.dataFile, JSON.stringify(sample(3)));
+    const again = await db.createManager({ userDir: sb.userDir, now }).load();
+    assert.equal(again.notice.stillDamaged, false);
+    assert.equal(await tradesIn(again.notice.backup), 5); // la protección sigue ahí
+  } finally {
+    await cleanup(sb);
+  }
+});
