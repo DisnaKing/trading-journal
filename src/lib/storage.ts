@@ -45,7 +45,7 @@ const browserFallback: ElectronApi = {
         // Se aparta el texto roto en vez de pisarlo en el próximo guardado.
         const apart = `${LS_KEY}-corrupto-${Date.now()}`;
         localStorage.setItem(apart, raw);
-        return { ok: true, db: EMPTY, recoveredFrom: `localStorage (${apart})` };
+        return { ok: true, db: EMPTY, notice: { kind: 'corrupt', damagedFile: `localStorage (${apart})`, backup: null } };
       }
     } catch (err) {
       return { ok: false, error: `No se ha podido leer el almacenamiento del navegador: ${String(err)}` };
@@ -142,6 +142,7 @@ const browserFallback: ElectronApi = {
   onFlushRequest() {
     return () => {};
   },
+  async dismissNotice() {},
   async appInfo() {
     return { dataDir: 'navegador (localStorage)', dataFile: '—', version: 'dev', electron: '—' };
   },

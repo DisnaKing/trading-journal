@@ -86,24 +86,41 @@ async function syncFile(file, flag) {
   }
 }
 
+// El temporal lleva una etiqueta si varias pasadas pueden coincidir (copia externa); `check`
+// se llama justo antes del rename y puede abortar una pasada que ya se dio por perdida.
+const tmpName = (file, tag) => file + (tag ? `.${tag}` : '') + '.tmp';
+
 // Escribe a .tmp, lo fuerza a disco y renombra: si algo falla a medias, el fichero anterior sigue entero.
-async function atomicWrite(file, data) {
-  const tmp = file + '.tmp';
-  const handle = await fsp.open(tmp, 'w');
+async function atomicWrite(file, data, { tag = '', check = null } = {}) {
+  const tmp = tmpName(file, tag);
   try {
-    await handle.writeFile(data, 'utf8');
-    await handle.sync();
-  } finally {
-    await handle.close();
+    const handle = await fsp.open(tmp, 'w');
+    try {
+      await handle.writeFile(data, 'utf8');
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    if (check) check();
+    await renameRetry(tmp, file);
+  } catch (err) {
+    await fsp.unlink(tmp).catch(() => {});
+    throw err;
   }
-  await renameRetry(tmp, file);
 }
 
-async function atomicCopy(src, dest) {
-  const tmp = dest + '.tmp';
-  await fsp.copyFile(src, tmp);
-  await syncFile(tmp, 'r+');
-  await renameRetry(tmp, dest);
+async function atomicCopy(src, dest, { tag = '', check = null } = {}) {
+  const tmp = tmpName(dest, tag);
+  try {
+    await fsp.copyFile(src, tmp);
+    await fsp.chmod(tmp, 0o666); // si el origen es de solo lectura, el temporal no puede serlo
+    await syncFile(tmp, 'r+');
+    if (check) check();
+    await renameRetry(tmp, dest);
+  } catch (err) {
+    await fsp.unlink(tmp).catch(() => {});
+    throw err;
+  }
 }
 
 // _recoveredFrom y _loadError son avisos para la interfaz, nunca datos.
@@ -114,35 +131,44 @@ function serialize(db) {
 
 /* ------------------------------ Lectura ------------------------------ */
 
-/** La copia más reciente de backups/ (la "ultima" gana a la del estado anterior del mismo día). */
-async function latestBackup(dirs) {
-  let best = null;
-  let bestKey = '';
+/** Copias de backups/ de la más reciente a la más antigua (la "ultima" gana a la del estado anterior del mismo día). */
+async function backupCandidates(dirs) {
+  const found = [];
   for (const name of await fsp.readdir(dirs.backupDir).catch(() => [])) {
     const m = BACKUP_NAME.exec(name);
-    if (!m) continue;
-    const key = m[1] + (m[2] ? '1' : '0');
-    if (key > bestKey) {
-      bestKey = key;
-      best = name;
-    }
+    if (m) found.push({ key: m[1] + (m[2] ? '1' : '0'), file: path.join(dirs.backupDir, name) });
   }
-  return best ? path.join(dirs.backupDir, best) : null;
+  return found.sort((a, b) => (a.key < b.key ? 1 : -1)).map((c) => c.file);
+}
+
+/** ¿Tiene data.json la forma de una base? Una lista que falta (versiones antiguas) no es un daño. */
+function isStoredDb(value) {
+  return isObject(value) && LISTS.every((k) => value[k] === undefined || Array.isArray(value[k]));
+}
+
+/** La copia legible más reciente: si la última está rota, se pasa a la siguiente. */
+async function firstValidBackup(files) {
+  for (const file of files) {
+    try {
+      if (isStoredDb(JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, '')))) return file;
+    } catch {}
+  }
+  return null;
 }
 
 /**
- * Devuelve { db, recoveredFrom?, missingWithBackup? }. Lanza si el fallo no es
- * "no existe" ni "JSON inválido". missingWithBackup: no hay data.json pero sí copias.
+ * Devuelve { db, recoveredFrom?, missing? }. Lanza si el fallo no es "no existe"
+ * ni "JSON inválido". `known`: copia apartada en un arranque anterior; si el
+ * fichero roto es el mismo, no se aparta otra vez.
  */
-async function readDb(dirs) {
+async function readDb(dirs, known = null) {
   await ensureDirs(dirs);
   let raw;
   try {
     raw = await fsp.readFile(dirs.dataFile, 'utf8');
   } catch (err) {
     if (err.code !== 'ENOENT') throw err; // permisos, disco, etc.: no es una base vacía
-    const latest = await latestBackup(dirs);
-    return latest ? { db: emptyDb(), missingWithBackup: latest } : { db: emptyDb() };
+    return { db: emptyDb(), missing: true };
   }
   let parsed;
   try {
@@ -151,6 +177,7 @@ async function readDb(dirs) {
   } catch (err) {
     if (!(err instanceof SyntaxError)) throw err;
     // Corrupto: se aparta una copia en vez de pisarlo sin más. Si no se puede apartar, se aborta.
+    if (known && (await fsp.readFile(known, 'utf8').catch(() => null)) === raw) return { db: emptyDb(), recoveredFrom: known };
     const broken = path.join(dirs.backupDir, `corrupto-${Date.now()}.json`);
     await fsp.copyFile(dirs.dataFile, broken);
     return { db: emptyDb(), recoveredFrom: broken };
@@ -159,7 +186,7 @@ async function readDb(dirs) {
   return { db: { ...emptyDb(), ...parsed } };
 }
 
-/** ¿Tiene data.json la forma de una base? Se usa antes de copiarlo a otro sitio. */
+/** Estricto: lo que llega de la interfaz para guardar debe traer todas las listas. */
 function looksLikeDb(value) {
   return isObject(value) && LISTS.every((k) => Array.isArray(value[k]));
 }
@@ -185,7 +212,7 @@ async function rotate(dir, keep = KEEP_DAYS) {
  * `seen` (nombre -> tamaño) evita volver a mirar el destino en cada guardado.
  * Devuelve { copied, errors }.
  */
-async function syncMedia(src, dest, { overwrite = true, seen = null, only = null } = {}) {
+async function syncMedia(src, dest, { overwrite = true, seen = null, only = null, tag = '', check = null } = {}) {
   const result = { copied: 0, errors: [] };
   let names;
   if (only) {
@@ -201,6 +228,7 @@ async function syncMedia(src, dest, { overwrite = true, seen = null, only = null
   let madeDest = false;
   for (const name of names) {
     if (name.endsWith('.tmp')) continue;
+    if (check) check();
     try {
       const from = path.join(src, name);
       const stat = await fsp.stat(from).catch((err) => (only && err.code === 'ENOENT' ? null : Promise.reject(err)));
@@ -217,7 +245,7 @@ async function syncMedia(src, dest, { overwrite = true, seen = null, only = null
         if (seen) seen.set(name, have);
         continue;
       }
-      await atomicCopy(from, to);
+      await atomicCopy(from, to, { tag, check });
       if (seen) seen.set(name, size);
       result.copied++;
     } catch (err) {
@@ -229,15 +257,15 @@ async function syncMedia(src, dest, { overwrite = true, seen = null, only = null
 
 /**
  * Aparta un fichero con un nombre que no rota (rescate-FECHA-HORA.json) antes de
- * pisarlo. Devuelve false si no existía. Lanza si no se puede apartar.
+ * pisarlo. Devuelve la ruta del rescate, o null si no existía. Lanza si no se puede apartar.
  */
-async function setAside(file, dir, now) {
-  if (!(await exists(file))) return false;
+async function setAside(file, dir, now, opts = {}) {
+  if (!(await exists(file))) return null;
   const base = `rescate-${timeStamp(now())}`;
   let target = path.join(dir, `${base}.json`);
   for (let n = 2; await exists(target); n++) target = path.join(dir, `${base}-${n}.json`);
-  await atomicCopy(file, target);
-  return true;
+  await atomicCopy(file, target, opts);
+  return target;
 }
 
 /**
@@ -305,9 +333,10 @@ async function saveLocal(dirs, db, now, ctx = { pre: null, rescue: false }) {
     );
   }
   await atomicWrite(dirs.dataFile, text);
+  const savedAt = now().toISOString(); // fecha del contenido: sirve para saber si la copia externa va atrasada
   if (canOverwrite) await attempt('Copia del día', () => atomicWrite(ultima, text));
   await attempt('Limpieza de copias antiguas', () => rotate(dirs.backupDir));
-  return { text, warnings, rescued: ctx.rescue && canOverwrite };
+  return { text, warnings, savedAt, rescued: ctx.rescue && canOverwrite };
 }
 
 /* --------------------------- Carpeta externa --------------------------- */
@@ -499,6 +528,7 @@ function createManager({
   onExternalStatus = () => {},
   onWarning = () => {},
   externalIdleMs = EXTERNAL_IDLE_MS,
+  externalTimeoutMs = EXTERNAL_TIMEOUT_MS,
 }) {
   const dirs = makeDirs(userDir);
   let chain = Promise.resolve();
@@ -511,10 +541,14 @@ function createManager({
   let blocked = null; // motivo por el que no se puede guardar (lectura fallida)
   const ctx = { pre: null, rescue: false };
   let rescueExternal = false;
+  // Aviso de recuperación: sigue hasta que se importa algo o se descarta, aunque se reabra la app.
+  let notice = null;
+  let pristine = false; // aún no se ha guardado nada desde que se detectó el problema
   const localSeen = new Map();
   let extSeen = new Map();
   let extChain = Promise.resolve();
   let extQueued = null;
+  let extPass = 0;
   let mediaChain = Promise.resolve();
   let mediaQueued = false;
   let mediaWarning = null;
@@ -526,9 +560,14 @@ function createManager({
   let catchUp = Promise.resolve();
 
   // Solo ENOENT significa "sin configurar". Cualquier otro fallo se avisa y no se toca el fichero.
-  async function loadConfig() {
-    if (config) return config;
+  let configLoading = null;
+  function loadConfig() {
+    if (!configLoading) configLoading = readConfig();
+    return configLoading;
+  }
+  async function readConfig() {
     config = {};
+    configError = null;
     try {
       const parsed = JSON.parse(await fsp.readFile(dirs.configFile, 'utf8'));
       if (!isObject(parsed)) throw new Error('no es un objeto');
@@ -544,9 +583,12 @@ function createManager({
     } catch {}
     return config;
   }
-  const guardConfig = () => {
+  // El usuario puede haber arreglado el fichero desde que se avisó.
+  async function reloadConfig() {
+    configLoading = null;
+    await loadConfig();
     if (configError) throw new UserError(configError);
-  };
+  }
 
   // Se llama desde dos colas distintas; en serie para no pisar el .tmp.
   let configChain = Promise.resolve();
@@ -563,17 +605,22 @@ function createManager({
   const saveExternalState = () =>
     inConfigChain(() => atomicWrite(dirs.externalStateFile, JSON.stringify({ lastOk: extLastOk })));
 
-  // Marca de rescate pendiente: dura aunque se cierre la app antes de guardar.
+  // Marca de rescate y aviso pendientes: duran aunque se cierre la app antes de guardar.
   const saveMarker = () =>
     inConfigChain(async () => {
-      if (!ctx.rescue && !rescueExternal) return fsp.rm(dirs.rescueMarker, { force: true });
-      await atomicWrite(dirs.rescueMarker, JSON.stringify({ local: ctx.rescue, external: rescueExternal }));
+      if (!ctx.rescue && !rescueExternal && !notice) return fsp.rm(dirs.rescueMarker, { force: true });
+      await atomicWrite(
+        dirs.rescueMarker,
+        JSON.stringify({ local: ctx.rescue, external: rescueExternal, notice, pristine })
+      );
     }).catch(() => {});
   async function loadMarker() {
     try {
       const m = JSON.parse(await fsp.readFile(dirs.rescueMarker, 'utf8'));
       ctx.rescue = Boolean(m.local);
       rescueExternal = Boolean(m.external);
+      notice = isObject(m.notice) ? m.notice : null;
+      pristine = Boolean(m.pristine);
     } catch {}
   }
 
@@ -590,11 +637,22 @@ function createManager({
   }
   const publish = () => onExternalStatus(externalStatus());
 
-  // Una pasada de copia externa con el contenido ya serializado.
-  async function runExternal(text) {
+  /**
+   * Una pasada de copia externa. `item.at` es la fecha del contenido que se copia.
+   * Cada pasada usa temporales propios, y si se da por perdida (tiempo agotado) no escribe
+   * después encima de una más nueva.
+   */
+  async function runExternal(item) {
     await loadConfig();
     const base = config.externalFolder;
     if (!base || configError) return;
+    const pass = ++extPass;
+    const opts = {
+      tag: `p${pass}`,
+      check: () => {
+        if (pass !== extPass) throw new Error('Pasada abandonada por una más nueva.');
+      },
+    };
     extBusy = true;
     publish();
     try {
@@ -607,37 +665,40 @@ function createManager({
           const stamp = dayStamp(now());
           const daily = path.join(dest, `data-${stamp}.json`);
           const localDaily = path.join(dirs.backupDir, `data-${stamp}.json`);
-          if (!(await exists(daily)) && (await exists(localDaily))) await atomicCopy(localDaily, daily);
+          if (!(await exists(daily)) && (await exists(localDaily))) await atomicCopy(localDaily, daily, opts);
           const ultima = path.join(dest, `data-${stamp}-ultima.json`);
           // Si no se puede apartar la anterior, esta pasada falla sin pisarla.
-          if (rescueExternal) await setAside(ultima, dest, now);
-          await atomicWrite(ultima, text);
+          if (rescueExternal) await setAside(ultima, dest, now, opts);
+          await atomicWrite(ultima, item.text, opts);
           if (rescueExternal) {
             rescueExternal = false;
             void saveMarker();
           }
+          opts.check();
           await rotate(dest);
-          const r = await syncMedia(dirs.mediaDir, path.join(dest, 'media'), { seen: extSeen });
+          const r = await syncMedia(dirs.mediaDir, path.join(dest, 'media'), { seen: extSeen, ...opts });
           if (r.errors.length) throw new Error(`No se han podido copiar ${r.errors.length} capturas (${r.errors[0]}).`);
         })(),
-        EXTERNAL_TIMEOUT_MS,
+        externalTimeoutMs,
         'La carpeta tarda demasiado en responder.'
       );
-      extLastOk = now().toISOString();
+      extLastOk = item.at;
       extError = null;
       void saveExternalState().catch(() => {});
     } catch (err) {
-      extError = errText(err);
+      if (pass === extPass) extError = errText(err);
     } finally {
-      extBusy = false;
-      publish();
+      if (pass === extPass) {
+        extBusy = false;
+        publish();
+      }
     }
   }
 
   // Si llegan varios guardados mientras se copia, solo importa el último.
-  function queueExternal(text) {
+  function queueExternal(text, at) {
     const first = extQueued === null;
-    extQueued = text;
+    extQueued = { text, at };
     if (!first) return;
     extChain = extChain.then(() => {
       const latest = extQueued;
@@ -672,10 +733,34 @@ function createManager({
       await loadConfig();
       if (!config.externalFolder || configError) return;
       const raw = await fsp.readFile(dirs.dataFile, 'utf8');
-      if (!looksLikeDb(JSON.parse(raw))) return;
-      const modified = (await fsp.stat(dirs.dataFile)).mtimeMs;
-      if (!extLastOk || Date.parse(extLastOk) < modified) queueExternal(raw);
+      if (!isStoredDb(JSON.parse(raw))) return;
+      const modified = (await fsp.stat(dirs.dataFile)).mtime;
+      if (!extLastOk || Date.parse(extLastOk) < Math.floor(modified.getTime())) queueExternal(raw, modified.toISOString());
     } catch {}
+  }
+
+  /**
+   * Con data.json corrupto o ausente, la "ultima" de hoy puede ser lo último bueno y el
+   * primer guardado la pisaría. Se copia ya (sin mover nada) a rescate-FECHA-HORA.json,
+   * un nombre que no rota, y el aviso señala esa copia. Si hoy no hay "ultima", se señala
+   * la copia válida más reciente, que ningún guardado va a tocar.
+   */
+  async function planNotice(kind, damagedFile) {
+    const files = await backupCandidates(dirs);
+    const best = await firstValidBackup(files);
+    if (kind === 'missing' && !best) return null; // instalación nueva: nada que avisar
+    let backup = best;
+    ctx.rescue = false;
+    if (best && best === path.join(dirs.backupDir, `data-${dayStamp(now())}-ultima.json`)) {
+      try {
+        backup = await setAside(best, dirs.backupDir, now);
+      } catch {
+        ctx.rescue = true; // se vuelve a intentar al guardar, y sin apartarla no se pisa
+      }
+    }
+    rescueExternal = true;
+    pristine = true;
+    return { kind, damagedFile, backup };
   }
 
   return {
@@ -686,15 +771,19 @@ function createManager({
       await loadMarker();
       const result = await enqueue(async () => {
         try {
-          const r = await readDb(dirs);
+          const r = await readDb(dirs, notice && notice.kind === 'corrupt' ? notice.damagedFile : null);
           blocked = null;
-          if (r.recoveredFrom || r.missingWithBackup) {
-            // La "ultima" de hoy (local y externa) puede ser lo último bueno: se aparta antes de pisarla.
-            ctx.rescue = true;
-            rescueExternal = true;
+          if (r.recoveredFrom || r.missing) {
+            const kind = r.recoveredFrom ? 'corrupt' : 'missing';
+            const same =
+              notice && pristine && notice.kind === kind && (!notice.backup || (await exists(notice.backup)));
+            if (!same) notice = await planNotice(kind, r.recoveredFrom || null);
+            await saveMarker();
+          } else if (notice && notice.backup && !(await exists(notice.backup))) {
+            notice = null; // la copia señalada ya no está
             await saveMarker();
           }
-          return r;
+          return notice ? { ...r, notice } : r;
         } catch (err) {
           blocked = `No se ha podido leer data.json: ${errText(err)}`;
           throw new UserError(blocked);
@@ -704,26 +793,37 @@ function createManager({
       return result;
     },
 
+    /** Descarta el aviso de recuperación (o se ha importado algo). */
+    async dismissNotice() {
+      notice = null;
+      pristine = false;
+      await saveMarker();
+    },
+
     /** Guarda y devuelve { warnings }. Ni la copia externa ni la de capturas se esperan. */
     save(db) {
       return enqueue(async () => {
         if (blocked) throw new UserError(`No se guarda para no pisar datos que no se han podido leer. ${blocked}`);
         if (!looksLikeDb(db)) throw new UserError('Los datos a guardar no son válidos.');
-        const { text, warnings, rescued } = await saveLocal(dirs, db, now, ctx);
-        if (rescued) {
-          ctx.rescue = false;
+        const { text, warnings, savedAt, rescued } = await saveLocal(dirs, db, now, ctx);
+        if (rescued || pristine) {
+          if (rescued) ctx.rescue = false;
+          pristine = false;
           await saveMarker();
         }
         queueLocalMedia();
-        queueExternal(text);
+        queueExternal(text, savedAt);
         return { warnings };
       });
     },
 
-    /** Al cerrar: espera a la cola de guardado y, un momento como máximo, a la copia externa. */
-    async idle() {
+    /**
+     * Al cerrar: espera a la cola de guardado y, un momento como máximo, a la copia externa
+     * (`external: false` para no volver a esperarla).
+     */
+    async idle({ external = true } = {}) {
       await chain.catch(() => {});
-      await softWait(extChain, externalIdleMs);
+      if (external) await softWait(extChain, externalIdleMs);
     },
 
     /** Espera a todo (para las pruebas). */
@@ -741,8 +841,7 @@ function createManager({
     },
 
     async setExternal(folder) {
-      await loadConfig();
-      guardConfig();
+      await reloadConfig();
       checkExternalFolder(dirs.userDir, folder);
       const info = await fsp.stat(folder).catch(() => null);
       if (!info || !info.isDirectory()) throw new UserError('La carpeta elegida no existe.');
@@ -756,8 +855,7 @@ function createManager({
     },
 
     async clearExternal() {
-      await loadConfig();
-      guardConfig();
+      await reloadConfig();
       delete config.externalFolder;
       extLastOk = null;
       extError = null;
@@ -769,23 +867,32 @@ function createManager({
     /** Copia ahora el estado de data.json a la carpeta externa y espera el resultado. */
     async copyNow() {
       await loadConfig();
-      guardConfig();
+      if (configError) throw new UserError(configError);
       if (!config.externalFolder) throw new UserError('No hay ninguna carpeta elegida para la segunda copia.');
-      const text = await enqueue(() => fsp.readFile(dirs.dataFile, 'utf8')).catch(() => null);
-      if (text === null) throw new UserError('Todavía no hay datos guardados que copiar.');
+      const item = await enqueue(async () => ({
+        text: await fsp.readFile(dirs.dataFile, 'utf8'),
+        at: (await fsp.stat(dirs.dataFile)).mtime.toISOString(),
+      })).catch(() => null);
+      if (item === null) throw new UserError('Todavía no hay datos guardados que copiar.');
       let valid = false;
       try {
-        valid = looksLikeDb(JSON.parse(text));
+        valid = isStoredDb(JSON.parse(item.text));
       } catch {}
       if (!valid) throw new UserError('data.json no es válido (está dañado o incompleto), así que no se copia. Importa una copia desde Ajustes.');
-      const run = extChain.then(() => runExternal(text));
+      const run = extChain.then(() => runExternal(item));
       extChain = run;
       await run;
       return externalStatus();
     },
 
     exportTo: (parent, db) => enqueue(() => exportTo(dirs, parent, db, now)),
-    applyImport: (prepared, currentDb) => enqueue(() => applyImport(dirs, prepared, currentDb, now)),
+    async applyImport(prepared, currentDb) {
+      const result = await enqueue(() => applyImport(dirs, prepared, currentDb, now));
+      notice = null;
+      pristine = false;
+      await saveMarker();
+      return result;
+    },
   };
 }
 
