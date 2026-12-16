@@ -10,12 +10,18 @@ export type NumberKind = 'price' | 'amount';
 
 /** Devuelve el numero, null si esta vacio, o NaN si no se entiende. */
 export function parseNumber(raw: string, kind: NumberKind): number | null {
-  let s = raw.replace(/[\s\u00a0]/g, '');
+  let s = raw.trim();
   if (s === '' || s === '-') return null;
   let negative = false;
   if (s.startsWith('-')) {
     negative = true;
-    s = s.slice(1);
+    s = s.slice(1).trim();
+  }
+  // Espacios (tambien duros) solo como miles en grupos de 3: "1 000 000", "1 000,50".
+  if (/\s/.test(s)) {
+    const m = /^([1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+)(?:([.,])(\d*))?$/.exec(s);
+    if (!m) return NaN;
+    s = m[1].replace(/[ \u00a0\u202f]/g, '') + (m[2] ? ',' + m[3] : '');
   }
   if (!/^[0-9.,]+$/.test(s) || !/[0-9]/.test(s)) return NaN;
 
@@ -100,6 +106,6 @@ export function numberHint(raw: string, kind: NumberKind): { text: string; inval
   const parsed = parseNumber(raw, kind);
   if (parsed === null) return null;
   if (Number.isNaN(parsed)) return { text: 'No entiendo este número', invalid: true };
-  const doubtful = raw.includes('.') || /^-?\s*\d+,\d{3}$/.test(raw.trim());
+  const doubtful = raw.includes('.') || /\s/.test(raw.trim()) || /^-?\s*\d+,\d{3}$/.test(raw.trim());
   return doubtful ? { text: `Se guardará: ${formatSpanish(parsed)}`, invalid: false } : null;
 }
