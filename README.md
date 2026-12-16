@@ -103,6 +103,13 @@ que ya tengas no se toca.
   de las pérdidas.
 - La **máxima caída** se mide operación a operación sobre la curva de capital,
   desde cada máximo alcanzado.
+- Al escribir números, la **coma** es siempre decimal y un punto repetido son
+  miles (`1.000.000`). Un punto suelto es decimal en precios y porcentajes; en
+  cantidades y dinero, `234.567` se lee como 234567 (3 cifras detrás), y
+  `0.125` o `12.5` como decimales. Si algo no se entiende, el campo avisa y no
+  deja guardar. Debajo del campo se ve cómo se guardará. Los avisos de la
+  operación (stop u objetivo del lado equivocado) no bloquean; un cierre
+  anterior a la apertura sí.
 
 Sobre la disciplina:
 

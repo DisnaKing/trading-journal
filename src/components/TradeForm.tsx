@@ -7,7 +7,8 @@ import { money, number as fmtNumber } from '../lib/format';
 import { nowLocalInput } from '../lib/id';
 import { storage } from '../lib/storage';
 import { useStore } from '../store';
-import { Field, ImageDrop, Lightbox, Modal, NumberInput, Rating, Segmented, TagInput, Thumbs, usePasteImages } from './ui';
+import { closesBeforeOpening, tradeWarnings } from '../lib/validate';
+import { Field, ImageDrop, Lightbox, Modal, NumberInput, Rating, Segmented, TagInput, Thumbs, useNumberValidity, usePasteImages } from './ui';
 
 export type TradeDraft = Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>;
 
@@ -154,7 +155,8 @@ export function TradeForm({
     return account.initialBalance + realized;
   }, [account, allTrades, trade?.id]);
 
-  const warnings: string[] = [];
+  const { hasInvalid, Provider } = useNumberValidity();
+  const warnings: string[] = tradeWarnings({ ...draft, stillOpen });
   if (strategy) {
     const { risk } = strategy;
     if (risk.maxRiskPerTradePct !== null && draft.riskAmount !== null && accountBalance > 0) {
@@ -178,7 +180,11 @@ export function TradeForm({
     }
   }
 
-  const valid = draft.symbol.trim().length > 0 && Boolean(draft.openedAt);
+  const valid =
+    draft.symbol.trim().length > 0 &&
+    Boolean(draft.openedAt) &&
+    !hasInvalid &&
+    !closesBeforeOpening({ ...draft, stillOpen });
 
   const submit = () => {
     if (!valid) return;
@@ -197,7 +203,7 @@ export function TradeForm({
   };
 
   return (
-    <>
+    <Provider>
       <Modal
         wide
         title={trade ? 'Editar operación' : 'Nueva operación'}
@@ -310,10 +316,10 @@ export function TradeForm({
               />
             </Field>
             <Field label="Tamaño / contratos">
-              <NumberInput value={draft.quantity} onChange={(v) => set('quantity', v ?? 0)} placeholder="1" />
+              <NumberInput kind="amount" value={draft.quantity} onChange={(v) => set('quantity', v ?? 0)} placeholder="1" />
             </Field>
             <Field label="Comisiones">
-              <NumberInput value={draft.fees} onChange={(v) => set('fees', v ?? 0)} placeholder="0" />
+              <NumberInput kind="amount" value={draft.fees} onChange={(v) => set('fees', v ?? 0)} placeholder="0" />
             </Field>
           </div>
 
@@ -324,16 +330,16 @@ export function TradeForm({
 
           <div className="form-grid">
             <Field label="Precio de entrada">
-              <NumberInput value={draft.entryPrice} onChange={(v) => set('entryPrice', v ?? 0)} />
+              <NumberInput kind="price" value={draft.entryPrice} onChange={(v) => set('entryPrice', v ?? 0)} />
             </Field>
             <Field label="Precio de salida">
-              <NumberInput value={draft.exitPrice} onChange={(v) => set('exitPrice', v)} />
+              <NumberInput kind="price" value={draft.exitPrice} onChange={(v) => set('exitPrice', v)} />
             </Field>
             <Field label="Stop loss">
-              <NumberInput value={draft.stopLoss} onChange={(v) => set('stopLoss', v)} />
+              <NumberInput kind="price" value={draft.stopLoss} onChange={(v) => set('stopLoss', v)} />
             </Field>
             <Field label="Take profit">
-              <NumberInput value={draft.takeProfit} onChange={(v) => set('takeProfit', v)} />
+              <NumberInput kind="price" value={draft.takeProfit} onChange={(v) => set('takeProfit', v)} />
             </Field>
           </div>
         </div>
@@ -351,6 +357,7 @@ export function TradeForm({
             >
               <div className="row" style={{ gap: 6 }}>
                 <NumberInput
+                  kind="amount"
                   value={stillOpen ? 0 : draft.pnl}
                   onChange={(v) => {
                     setPnlManual(true);
@@ -381,7 +388,7 @@ export function TradeForm({
               }
             >
               <div className="row" style={{ gap: 6 }}>
-                <NumberInput value={draft.riskAmount} onChange={(v) => set('riskAmount', v)} />
+                <NumberInput kind="amount" value={draft.riskAmount} onChange={(v) => set('riskAmount', v)} />
                 {riskFromStop !== null && (
                   <button
                     className="btn btn-icon"
@@ -566,6 +573,6 @@ export function TradeForm({
         </div>
       </Modal>
       {zoom && <Lightbox src={zoom} onClose={() => setZoom(null)} />}
-    </>
+    </Provider>
   );
 }

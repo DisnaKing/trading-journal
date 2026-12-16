@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { computeMetrics } from '../lib/calc';
 import { money, percent, ratio } from '../lib/format';
 import { storage } from '../lib/storage';
-import { Empty, Field, Modal, NumberInput } from '../components/ui';
+import { Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
 
 // Acentos vibrantes, que es lo que se ve sobre fondo negro.
 const COLORS = ['#3d9bff', '#39ff14', '#ff6b6b', '#ffc14d', '#bf00ff', '#00e5ff', '#ff5ec4', '#ffd700'];
@@ -263,124 +263,128 @@ function AccountForm({
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  return (
-    <Modal
-      title={account ? 'Editar cuenta' : 'Nueva cuenta'}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn" onClick={onClose}>
-            Cancelar
-          </button>
-          <button className="btn btn-primary" onClick={() => onSave(form)} disabled={!form.name.trim()}>
-            {account ? 'Guardar' : 'Crear cuenta'}
-          </button>
-        </>
-      }
-    >
-      <div className="form-grid">
-        <Field label="Nombre">
-          <input
-            className="input"
-            autoFocus
-            placeholder="Cuenta principal"
-            value={form.name}
-            onChange={(e) => set('name', e.target.value)}
-          />
-        </Field>
-        <Field label="Broker">
-          <input
-            className="input"
-            placeholder="IBKR, Darwinex, FTMO…"
-            value={form.broker}
-            onChange={(e) => set('broker', e.target.value)}
-          />
-        </Field>
-        <Field label="Tipo">
-          <select className="select" value={form.kind} onChange={(e) => set('kind', e.target.value as AccountKind)}>
-            {KINDS.map((k) => (
-              <option key={k.value} value={k.value}>
-                {k.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Moneda">
-          <select
-            className="select"
-            value={form.currency}
-            onChange={(e) => set('currency', e.target.value as Currency)}
-          >
-            <option value="EUR">Euro (€)</option>
-            <option value="USD">Dólar ($)</option>
-            <option value="GBP">Libra (£)</option>
-          </select>
-        </Field>
-        <Field label="Capital inicial" hint="Base para calcular los porcentajes">
-          <NumberInput value={form.initialBalance} onChange={(v) => set('initialBalance', v ?? 0)} />
-        </Field>
-        <Field
-          label="Estrategia"
-          hint={
-            strategies.length
-              ? 'Sus pasos te saldrán al guardar cada operación'
-              : 'Defínelas en la sección Estrategias'
-          }
-        >
-          <select
-            className="select"
-            value={form.strategyId ?? ''}
-            onChange={(e) => set('strategyId', e.target.value || null)}
-            disabled={strategies.length === 0}
-          >
-            <option value="">Sin estrategia</option>
-            {strategies.map((strategy) => (
-              <option key={strategy.id} value={strategy.id}>
-                {strategy.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Color">
-          <div className="row wrap" style={{ gap: 6 }}>
-            {COLORS.map((color) => (
-              <button
-                key={color}
-                onClick={() => set('color', color)}
-                style={{
-                  width: 24,
-                  height: 24,
-                  background: color,
-                  border: form.color === color ? '2px solid var(--text)' : '2px solid transparent',
-                  cursor: 'pointer',
-                }}
-                aria-label={color}
-              />
-            ))}
-          </div>
-        </Field>
-      </div>
+  const { hasInvalid, Provider } = useNumberValidity();
 
-      {form.kind === 'fondeo' && (
+  return (
+    <Provider>
+      <Modal
+        title={account ? 'Editar cuenta' : 'Nueva cuenta'}
+        onClose={onClose}
+        footer={
+          <>
+            <button className="btn" onClick={onClose}>
+              Cancelar
+            </button>
+            <button className="btn btn-primary" onClick={() => onSave(form)} disabled={!form.name.trim() || hasInvalid}>
+              {account ? 'Guardar' : 'Crear cuenta'}
+            </button>
+          </>
+        }
+      >
         <div className="form-grid">
-          <Field label="Objetivo de beneficio" hint="Opcional">
-            <NumberInput value={form.profitTarget ?? null} onChange={(v) => set('profitTarget', v)} />
+          <Field label="Nombre">
+            <input
+              className="input"
+              autoFocus
+              placeholder="Cuenta principal"
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+            />
           </Field>
-          <Field label="Pérdida máxima permitida" hint="Opcional">
-            <NumberInput value={form.maxDrawdown ?? null} onChange={(v) => set('maxDrawdown', v)} />
+          <Field label="Broker">
+            <input
+              className="input"
+              placeholder="IBKR, Darwinex, FTMO…"
+              value={form.broker}
+              onChange={(e) => set('broker', e.target.value)}
+            />
+          </Field>
+          <Field label="Tipo">
+            <select className="select" value={form.kind} onChange={(e) => set('kind', e.target.value as AccountKind)}>
+              {KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Moneda">
+            <select
+              className="select"
+              value={form.currency}
+              onChange={(e) => set('currency', e.target.value as Currency)}
+            >
+              <option value="EUR">Euro (€)</option>
+              <option value="USD">Dólar ($)</option>
+              <option value="GBP">Libra (£)</option>
+            </select>
+          </Field>
+          <Field label="Capital inicial" hint="Base para calcular los porcentajes">
+            <NumberInput kind="amount" value={form.initialBalance} onChange={(v) => set('initialBalance', v ?? 0)} />
+          </Field>
+          <Field
+            label="Estrategia"
+            hint={
+              strategies.length
+                ? 'Sus pasos te saldrán al guardar cada operación'
+                : 'Defínelas en la sección Estrategias'
+            }
+          >
+            <select
+              className="select"
+              value={form.strategyId ?? ''}
+              onChange={(e) => set('strategyId', e.target.value || null)}
+              disabled={strategies.length === 0}
+            >
+              <option value="">Sin estrategia</option>
+              {strategies.map((strategy) => (
+                <option key={strategy.id} value={strategy.id}>
+                  {strategy.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Color">
+            <div className="row wrap" style={{ gap: 6 }}>
+              {COLORS.map((color) => (
+                <button
+                  key={color}
+                  onClick={() => set('color', color)}
+                  style={{
+                    width: 24,
+                    height: 24,
+                    background: color,
+                    border: form.color === color ? '2px solid var(--text)' : '2px solid transparent',
+                    cursor: 'pointer',
+                  }}
+                  aria-label={color}
+                />
+              ))}
+            </div>
           </Field>
         </div>
-      )}
 
-      <Field label="Notas">
-        <textarea
-          className="textarea"
-          style={{ minHeight: 62 }}
-          placeholder="Reglas de la cuenta, límites diarios…"
-          value={form.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
-    </Modal>
+        {form.kind === 'fondeo' && (
+          <div className="form-grid">
+            <Field label="Objetivo de beneficio" hint="Opcional">
+              <NumberInput kind="amount" value={form.profitTarget ?? null} onChange={(v) => set('profitTarget', v)} />
+            </Field>
+            <Field label="Pérdida máxima permitida" hint="Opcional">
+              <NumberInput kind="amount" value={form.maxDrawdown ?? null} onChange={(v) => set('maxDrawdown', v)} />
+            </Field>
+          </div>
+        )}
+
+        <Field label="Notas">
+          <textarea
+            className="textarea"
+            style={{ minHeight: 62 }}
+            placeholder="Reglas de la cuenta, límites diarios…"
+            value={form.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
+      </Modal>
+    </Provider>
   );
 }
