@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X, Star, Check, Plus, ImagePlus, Trash2 } from 'lucide-react';
+import { formatForInput, numberHint, parseNumber, type NumberKind } from '../lib/numbers';
 import { imagesFromDataTransfer, storage, storeImage } from '../lib/storage';
 
 /* ------------------------------- Modal ------------------------------- */
@@ -61,52 +62,92 @@ export function Field({
   );
 }
 
-/** Input numerico que acepta coma decimal y deja el campo vacio sin forzar 0. */
+/* Registro de campos numericos invalidos: el formulario que lo use no debe
+   guardar mientras haya alguno. */
+type ValidityReport = (id: string, invalid: boolean) => void;
+const NumberValidityContext = createContext<ValidityReport | null>(null);
+
+export function useNumberValidity() {
+  const [bad, setBad] = useState<ReadonlySet<string>>(new Set());
+  const report = useCallback<ValidityReport>((id, invalid) => {
+    setBad((prev) => {
+      if (prev.has(id) === invalid) return prev;
+      const next = new Set(prev);
+      if (invalid) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const Provider = useCallback(
+    ({ children }: { children: ReactNode }) => (
+      <NumberValidityContext.Provider value={report}>{children}</NumberValidityContext.Provider>
+    ),
+    [report]
+  );
+  return { hasInvalid: bad.size > 0, Provider };
+}
+
+/**
+ * Input numerico: acepta coma o punto (ver lib/numbers.ts), deja el campo vacio
+ * sin forzar 0 y avisa si no entiende lo escrito. Mientras haya un numero
+ * invalido, onChange no se llama (nunca llega NaN) y el formulario debe bloquear
+ * el guardado con useNumberValidity.
+ */
 export function NumberInput({
   value,
   onChange,
+  kind,
   placeholder,
   step,
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
+  /** 'price': precios, porcentajes, ratios, recuentos. 'amount': cantidades y dinero. */
+  kind: NumberKind;
   placeholder?: string;
   step?: string;
 }) {
-  const [draft, setDraft] = useState(value === null ? '' : String(value));
+  const [draft, setDraft] = useState(formatForInput(value));
   const lastValue = useRef(value);
+  const id = useId();
+  const report = useContext(NumberValidityContext);
 
   // Si el valor cambia desde fuera (por ejemplo, un PnL recalculado), se refleja.
   useEffect(() => {
     if (value !== lastValue.current) {
       lastValue.current = value;
-      setDraft(value === null ? '' : String(value));
+      setDraft(formatForInput(value));
     }
   }, [value]);
 
+  const hint = numberHint(draft, kind);
+  const invalid = hint?.invalid ?? false;
+
+  useEffect(() => {
+    report?.(id, invalid);
+  }, [report, id, invalid]);
+  useEffect(() => () => report?.(id, false), [report, id]);
+
   return (
-    <input
-      className="input num"
-      inputMode="decimal"
-      placeholder={placeholder}
-      step={step}
-      value={draft}
-      onChange={(e) => {
-        const raw = e.target.value;
-        setDraft(raw);
-        const normalized = raw.replace(',', '.').trim();
-        if (normalized === '' || normalized === '-') {
-          lastValue.current = null;
-          onChange(null);
-          return;
-        }
-        const parsed = Number(normalized);
-        if (Number.isFinite(parsed)) {
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
+      <input
+        className="input num"
+        inputMode="decimal"
+        placeholder={placeholder}
+        step={step}
+        value={draft}
+        aria-invalid={invalid || undefined}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          const parsed = parseNumber(raw, kind);
+          if (parsed !== null && Number.isNaN(parsed)) return;
           lastValue.current = parsed;
           onChange(parsed);
-        }
-      }}
-    />
+        }}
+      />
+      {hint && <span className={`number-hint${hint.invalid ? ' bad' : ''}`}>{hint.text}</span>}
+    </div>
   );
 }
 

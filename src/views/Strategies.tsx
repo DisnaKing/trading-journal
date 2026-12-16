@@ -6,7 +6,7 @@ import { dailyStats } from '../lib/calc';
 import { computeDiscipline, gradeClass } from '../lib/discipline';
 import { uid } from '../lib/id';
 import { storage } from '../lib/storage';
-import { Empty, Field, Modal, NumberInput } from '../components/ui';
+import { Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
 
 const COLORS = ['#3d9bff', '#39ff14', '#ff6b6b', '#ffc14d', '#bf00ff', '#00e5ff', '#ff5ec4', '#ffd700'];
 
@@ -247,212 +247,222 @@ function StrategyForm({
     onSave({ ...form, name: form.name.trim(), steps: form.steps.filter((s) => s.text.trim()) });
   };
 
+  const { hasInvalid, Provider } = useNumberValidity();
+
   return (
-    <Modal
-      wide
-      title={strategy ? 'Editar estrategia' : 'Nueva estrategia'}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn" onClick={onClose}>
-            Cancelar
-          </button>
-          <button className="btn btn-primary" onClick={save} disabled={!form.name.trim()}>
-            {strategy ? 'Guardar cambios' : 'Crear estrategia'}
-          </button>
-        </>
-      }
-    >
-      <div className="form-section">
-        <div className="form-grid">
-          <Field label="Nombre">
-            <input
-              className="input"
-              autoFocus
-              placeholder="Ruptura del rango asiático"
-              value={form.name}
-              onChange={(e) => set('name', e.target.value)}
-            />
-          </Field>
-          <Field label="Mercados">
-            <input
-              className="input"
-              placeholder="NQ, EURUSD…"
-              value={form.markets}
-              onChange={(e) => set('markets', e.target.value)}
-            />
-          </Field>
-          <Field label="Temporalidad">
-            <input
-              className="input"
-              placeholder="5m, 1h…"
-              value={form.timeframe}
-              onChange={(e) => set('timeframe', e.target.value)}
-            />
-          </Field>
-          <Field label="Color">
-            <div className="row wrap" style={{ gap: 6 }}>
-              {COLORS.map((color) => (
-                <button
-                  key={color}
-                  onClick={() => set('color', color)}
-                  style={{
-                    width: 24,
-                    height: 24,
-                    background: color,
-                    border: form.color === color ? '2px solid var(--text)' : '2px solid transparent',
-                    cursor: 'pointer',
-                  }}
-                  aria-label={color}
-                />
-              ))}
-            </div>
-          </Field>
-        </div>
-
-        <Field label="En qué consiste">
-          <textarea
-            className="textarea"
-            style={{ minHeight: 62 }}
-            placeholder="Describe la idea en un par de frases, como se la contarías a alguien."
-            value={form.description}
-            onChange={(e) => set('description', e.target.value)}
-          />
-        </Field>
-      </div>
-
-      {/* ------------------------- Pasos del plan ------------------------- */}
-      <div className="form-section">
-        <span className="form-section-title">Pasos de ejecución</span>
-        <p className="faint" style={{ margin: '-4px 0 0', fontSize: 11.5, lineHeight: 1.6 }}>
-          Esta es la lista que te saldrá al guardar cada operación. Marca como crítico lo que no
-          deberías saltarte nunca: si falta uno, la operación cuenta como fuera de plan aunque el
-          resto esté marcado.
-        </p>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {form.steps.map((step, index) => (
-            <div className="row" key={step.id} style={{ gap: 6 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <button
-                  className="btn btn-ghost btn-icon"
-                  style={{ padding: 1 }}
-                  onClick={() => moveStep(index, -1)}
-                  title="Subir"
-                >
-                  <ArrowUp size={11} />
-                </button>
-                <button
-                  className="btn btn-ghost btn-icon"
-                  style={{ padding: 1 }}
-                  onClick={() => moveStep(index, 1)}
-                  title="Bajar"
-                >
-                  <ArrowDown size={11} />
-                </button>
-              </div>
-
+    <Provider>
+      <Modal
+        wide
+        title={strategy ? 'Editar estrategia' : 'Nueva estrategia'}
+        onClose={onClose}
+        footer={
+          <>
+            <button className="btn" onClick={onClose}>
+              Cancelar
+            </button>
+            <button className="btn btn-primary" onClick={save} disabled={!form.name.trim() || hasInvalid}>
+              {strategy ? 'Guardar cambios' : 'Crear estrategia'}
+            </button>
+          </>
+        }
+      >
+        <div className="form-section">
+          <div className="form-grid">
+            <Field label="Nombre">
               <input
                 className="input"
-                placeholder={`Paso ${index + 1}: qué compruebas antes de entrar`}
-                value={step.text}
-                onChange={(e) =>
-                  setSteps(form.steps.map((s) => (s.id === step.id ? { ...s, text: e.target.value } : s)))
-                }
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const next = [...form.steps];
-                    next.splice(index + 1, 0, { id: uid('stp'), text: '', critical: false });
-                    setSteps(next);
-                  }
-                }}
+                autoFocus
+                placeholder="Ruptura del rango asiático"
+                value={form.name}
+                onChange={(e) => set('name', e.target.value)}
               />
+            </Field>
+            <Field label="Mercados">
+              <input
+                className="input"
+                placeholder="NQ, EURUSD…"
+                value={form.markets}
+                onChange={(e) => set('markets', e.target.value)}
+              />
+            </Field>
+            <Field label="Temporalidad">
+              <input
+                className="input"
+                placeholder="5m, 1h…"
+                value={form.timeframe}
+                onChange={(e) => set('timeframe', e.target.value)}
+              />
+            </Field>
+            <Field label="Color">
+              <div className="row wrap" style={{ gap: 6 }}>
+                {COLORS.map((color) => (
+                  <button
+                    key={color}
+                    onClick={() => set('color', color)}
+                    style={{
+                      width: 24,
+                      height: 24,
+                      background: color,
+                      border: form.color === color ? '2px solid var(--text)' : '2px solid transparent',
+                      cursor: 'pointer',
+                    }}
+                    aria-label={color}
+                  />
+                ))}
+              </div>
+            </Field>
+          </div>
 
-              <button
-                className={step.critical ? 'btn btn-sm' : 'btn btn-sm btn-ghost'}
-                style={step.critical ? { color: 'var(--amber)', borderColor: 'var(--amber)' } : undefined}
-                title={step.critical ? 'Paso crítico' : 'Marcar como crítico'}
-                onClick={() =>
-                  setSteps(form.steps.map((s) => (s.id === step.id ? { ...s, critical: !s.critical } : s)))
-                }
-              >
-                <Zap size={12} />
-              </button>
-
-              <button
-                className="btn btn-ghost btn-icon"
-                onClick={() => setSteps(form.steps.filter((s) => s.id !== step.id))}
-                title="Quitar paso"
-              >
-                <X size={13} />
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <button
-          className="btn btn-sm"
-          style={{ alignSelf: 'flex-start' }}
-          onClick={() => setSteps([...form.steps, { id: uid('stp'), text: '', critical: false }])}
-        >
-          <Plus size={13} /> Añadir paso
-        </button>
-      </div>
-
-      {/* ------------------------ Gestión del riesgo ------------------------ */}
-      <div className="form-section">
-        <span className="form-section-title">Gestión del riesgo</span>
-        <p className="faint" style={{ margin: '-4px 0 0', fontSize: 11.5, lineHeight: 1.6 }}>
-          Deja en blanco lo que no quieras controlar. Estos límites no se marcan a mano: se
-          comprueban solos con los datos de cada operación.
-        </p>
-
-        <div className="form-grid">
-          <Field label="Riesgo máximo por operación (%)" hint="Sobre el balance al empezar el día">
-            <NumberInput
-              value={form.risk.maxRiskPerTradePct}
-              onChange={(v) => setRisk('maxRiskPerTradePct', v)}
-              placeholder="1"
-            />
-          </Field>
-          <Field label="Riesgo máximo por operación (dinero)">
-            <NumberInput
-              value={form.risk.maxRiskPerTradeAmount}
-              onChange={(v) => setRisk('maxRiskPerTradeAmount', v)}
-              placeholder="200"
-            />
-          </Field>
-          <Field label="Objetivo mínimo (R)" hint="Calculado con el stop y el objetivo">
-            <NumberInput
-              value={form.risk.minRiskReward}
-              onChange={(v) => setRisk('minRiskReward', v)}
-              placeholder="2"
-            />
-          </Field>
-          <Field label="Máximo de operaciones al día">
-            <NumberInput
-              value={form.risk.maxTradesPerDay}
-              onChange={(v) => setRisk('maxTradesPerDay', v)}
-              placeholder="3"
-            />
-          </Field>
-          <Field label="Pérdida máxima diaria (%)">
-            <NumberInput
-              value={form.risk.maxDailyLossPct}
-              onChange={(v) => setRisk('maxDailyLossPct', v)}
-              placeholder="2"
-            />
-          </Field>
-          <Field label="Parar tras N pérdidas seguidas">
-            <NumberInput
-              value={form.risk.maxConsecutiveLosses}
-              onChange={(v) => setRisk('maxConsecutiveLosses', v)}
-              placeholder="2"
+          <Field label="En qué consiste">
+            <textarea
+              className="textarea"
+              style={{ minHeight: 62 }}
+              placeholder="Describe la idea en un par de frases, como se la contarías a alguien."
+              value={form.description}
+              onChange={(e) => set('description', e.target.value)}
             />
           </Field>
         </div>
-      </div>
-    </Modal>
+
+        {/* ------------------------- Pasos del plan ------------------------- */}
+        <div className="form-section">
+          <span className="form-section-title">Pasos de ejecución</span>
+          <p className="faint" style={{ margin: '-4px 0 0', fontSize: 11.5, lineHeight: 1.6 }}>
+            Esta es la lista que te saldrá al guardar cada operación. Marca como crítico lo que no
+            deberías saltarte nunca: si falta uno, la operación cuenta como fuera de plan aunque el
+            resto esté marcado.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {form.steps.map((step, index) => (
+              <div className="row" key={step.id} style={{ gap: 6 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <button
+                    className="btn btn-ghost btn-icon"
+                    style={{ padding: 1 }}
+                    onClick={() => moveStep(index, -1)}
+                    title="Subir"
+                  >
+                    <ArrowUp size={11} />
+                  </button>
+                  <button
+                    className="btn btn-ghost btn-icon"
+                    style={{ padding: 1 }}
+                    onClick={() => moveStep(index, 1)}
+                    title="Bajar"
+                  >
+                    <ArrowDown size={11} />
+                  </button>
+                </div>
+
+                <input
+                  className="input"
+                  placeholder={`Paso ${index + 1}: qué compruebas antes de entrar`}
+                  value={step.text}
+                  onChange={(e) =>
+                    setSteps(form.steps.map((s) => (s.id === step.id ? { ...s, text: e.target.value } : s)))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const next = [...form.steps];
+                      next.splice(index + 1, 0, { id: uid('stp'), text: '', critical: false });
+                      setSteps(next);
+                    }
+                  }}
+                />
+
+                <button
+                  className={step.critical ? 'btn btn-sm' : 'btn btn-sm btn-ghost'}
+                  style={step.critical ? { color: 'var(--amber)', borderColor: 'var(--amber)' } : undefined}
+                  title={step.critical ? 'Paso crítico' : 'Marcar como crítico'}
+                  onClick={() =>
+                    setSteps(form.steps.map((s) => (s.id === step.id ? { ...s, critical: !s.critical } : s)))
+                  }
+                >
+                  <Zap size={12} />
+                </button>
+
+                <button
+                  className="btn btn-ghost btn-icon"
+                  onClick={() => setSteps(form.steps.filter((s) => s.id !== step.id))}
+                  title="Quitar paso"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            className="btn btn-sm"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => setSteps([...form.steps, { id: uid('stp'), text: '', critical: false }])}
+          >
+            <Plus size={13} /> Añadir paso
+          </button>
+        </div>
+
+        {/* ------------------------ Gestión del riesgo ------------------------ */}
+        <div className="form-section">
+          <span className="form-section-title">Gestión del riesgo</span>
+          <p className="faint" style={{ margin: '-4px 0 0', fontSize: 11.5, lineHeight: 1.6 }}>
+            Deja en blanco lo que no quieras controlar. Estos límites no se marcan a mano: se
+            comprueban solos con los datos de cada operación.
+          </p>
+
+          <div className="form-grid">
+            <Field label="Riesgo máximo por operación (%)" hint="Sobre el balance al empezar el día">
+              <NumberInput
+                kind="price"
+                value={form.risk.maxRiskPerTradePct}
+                onChange={(v) => setRisk('maxRiskPerTradePct', v)}
+                placeholder="1"
+              />
+            </Field>
+            <Field label="Riesgo máximo por operación (dinero)">
+              <NumberInput
+                kind="amount"
+                value={form.risk.maxRiskPerTradeAmount}
+                onChange={(v) => setRisk('maxRiskPerTradeAmount', v)}
+                placeholder="200"
+              />
+            </Field>
+            <Field label="Objetivo mínimo (R)" hint="Calculado con el stop y el objetivo">
+              <NumberInput
+                kind="price"
+                value={form.risk.minRiskReward}
+                onChange={(v) => setRisk('minRiskReward', v)}
+                placeholder="2"
+              />
+            </Field>
+            <Field label="Máximo de operaciones al día">
+              <NumberInput
+                kind="price"
+                value={form.risk.maxTradesPerDay}
+                onChange={(v) => setRisk('maxTradesPerDay', v)}
+                placeholder="3"
+              />
+            </Field>
+            <Field label="Pérdida máxima diaria (%)">
+              <NumberInput
+                kind="price"
+                value={form.risk.maxDailyLossPct}
+                onChange={(v) => setRisk('maxDailyLossPct', v)}
+                placeholder="2"
+              />
+            </Field>
+            <Field label="Parar tras N pérdidas seguidas">
+              <NumberInput
+                kind="price"
+                value={form.risk.maxConsecutiveLosses}
+                onChange={(v) => setRisk('maxConsecutiveLosses', v)}
+                placeholder="2"
+              />
+            </Field>
+          </div>
+        </div>
+      </Modal>
+    </Provider>
   );
 }
