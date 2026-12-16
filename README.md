@@ -80,13 +80,19 @@ En `%APPDATA%\Trading Journal`:
 - `data.json` — cuentas, estrategias, operaciones, backtests y entradas del diario
 - `media/` — las imágenes que pegas o arrastras, copiadas a disco
 - `config.json` — ajustes de esta instalación (por ahora, la carpeta de la segunda copia). No viaja al exportar ni al importar
+- `copia-externa.json` y `rescate-pendiente.json` — pequeñas notas internas (fecha de la última copia externa; avisos de recuperación pendientes). Se pueden borrar sin perder datos
 - `backups/` — las copias automáticas:
   - `data-FECHA.json`: cómo estaban los datos **antes del primer guardado del día**. Si borras algo por error, aquí
     está lo de antes.
   - `data-FECHA-ultima.json`: lo **último guardado** ese día.
   - `media/`: copia de todas las capturas. Las capturas nunca se borran de aquí automáticamente.
-  - Se conservan los 15 días más recientes. `corrupto-*.json` (un `data.json` dañado que se apartó) y
-    `antes-de-importar-*.json` (el estado previo a cada importación) no se borran nunca.
+  - Se conservan los 15 días más recientes. Estos ficheros no rotan y no se borran nunca:
+    - `corrupto-*.json`: un `data.json` dañado que se apartó.
+    - `antes-de-importar-*.json`: el estado previo a cada importación.
+    - `rescate-FECHA-HORA.json`: si al arrancar `data.json` está dañado o falta, la copia `-ultima` de ese día (lo
+      último bueno) se copia aquí antes de que el primer guardado la sustituya por la base vacía. También se hace en
+      la segunda copia. El aviso de la aplicación señala este fichero y sigue ahí al reabrir hasta que importes algo o
+      lo descartes con "Entendido".
 
 Las fechas son las de tu ordenador (hora local).
 

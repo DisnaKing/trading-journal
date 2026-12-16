@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('app:flush-request', listener);
   },
 
+  dismissNotice: () => ipcRenderer.invoke('notice:dismiss'),
   appInfo: () => ipcRenderer.invoke('app:info'),
   openDataDir: () => ipcRenderer.invoke('app:openDataDir'),
   confirm: (opts) => ipcRenderer.invoke('app:confirm', opts),
