@@ -18,7 +18,7 @@ const EMPTY: Database = {
   settings: { locale: 'es-ES', activeAccountId: null },
 };
 
-const NO_EXTERNAL: ExternalStatus = { folder: null, copyDir: null, lastOk: null, error: null, busy: false };
+const NO_EXTERNAL: ExternalStatus = { folder: null, copyDir: null, lastOk: null, error: null, configError: null, busy: false };
 const DESKTOP_ONLY: Failure = { ok: false, error: 'Solo está disponible en la aplicación de escritorio.' };
 
 /** Versión corta de la validación de electron/db.js, para el modo navegador. */
@@ -134,6 +134,9 @@ const browserFallback: ElectronApi = {
     return DESKTOP_ONLY;
   },
   onBackupStatus() {
+    return () => {};
+  },
+  onBackupWarning() {
     return () => {};
   },
   onFlushRequest() {

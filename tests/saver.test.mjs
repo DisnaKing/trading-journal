@@ -129,3 +129,39 @@ test('una excepción del guardado cuenta como fallo', async () => {
   assert.equal(await h.saver.flush(), false);
   assert.equal(h.states.at(-1).error, 'IPC roto');
 });
+
+test('sendNow envía lo pendiente aunque haya un guardado en curso, y el viejo fallido no vuelve', async () => {
+  const sent = [];
+  let releaseOld;
+  const h = harness(async (v) => {
+    sent.push(v);
+    if (v === 'viejo') {
+      await new Promise((r) => (releaseOld = r));
+      return { ok: false, error: 'fallo' };
+    }
+    return { ok: true };
+  });
+  h.saver.schedule('viejo');
+  await h.fire(); // el viejo queda en curso
+  h.saver.schedule('nuevo');
+  h.saver.sendNow(); // recarga: sale en el acto, sin esperar al viejo
+  assert.deepEqual(sent, ['viejo', 'nuevo']);
+  releaseOld();
+  await tick();
+  assert.equal(h.saver.hasPending(), false); // el viejo fallido no se reencola
+  assert.equal(h.states.at(-1).error, null);
+  assert.equal(h.timers.filter((t) => t.active).length, 0);
+});
+
+test('flush espera también a lo enviado con sendNow', async () => {
+  let release;
+  const h = harness(() => new Promise((r) => (release = () => r({ ok: true }))));
+  h.saver.schedule(1);
+  h.saver.sendNow();
+  let done = false;
+  const flushed = h.saver.flush().then((ok) => ((done = true), ok));
+  await tick();
+  assert.equal(done, false);
+  release();
+  assert.equal(await flushed, true);
+});

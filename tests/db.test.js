@@ -125,6 +125,7 @@ test('capturas: se copian las que faltan, sin recopiar y sin borrar', async () =
     await fs.writeFile(path.join(sb.dirs.backupMediaDir, 'vieja.png'), 'old');
     const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
     await m.save(sample(1));
+    await m.settle();
     assert.equal(await read(path.join(sb.dirs.backupMediaDir, 'a.png')), 'xxxx');
     assert.equal(await read(path.join(sb.dirs.backupMediaDir, 'b.png')), 'BBBB');
     assert.equal(await read(path.join(sb.dirs.backupMediaDir, 'vieja.png')), 'old');
@@ -305,7 +306,10 @@ test('importar: valida, guarda el estado actual y copia las capturas que faltan'
     await fs.mkdir(path.join(src, 'media'), { recursive: true });
     await fs.writeFile(path.join(src, 'media', 'nueva.png'), 'NUEVA');
     await fs.writeFile(path.join(src, 'media', 'igual.png'), 'OTRA!');
-    await fs.writeFile(path.join(src, 'copia.json'), JSON.stringify({ accounts: [{ id: 'a' }], trades: [{ id: 't' }] }));
+    await fs.writeFile(
+      path.join(src, 'copia.json'),
+      JSON.stringify({ accounts: [{ id: 'a' }], trades: [{ id: 't', images: ['media://local/nueva.png', 'media://local/igual.png'] }] })
+    );
 
     const prepared = await db.readImportFile(path.join(src, 'copia.json'));
     assert.deepEqual(prepared.db.journals, []);
@@ -326,7 +330,8 @@ test('importar un fichero de backups/ (media al lado) y el propio data.json', as
   try {
     await fs.mkdir(sb.dirs.mediaDir, { recursive: true });
     const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
-    await m.save(sample(2));
+    await m.save({ ...sample(2), trades: [{ id: 't', images: ['media://local/x.png'] }] });
+    await m.settle();
     await fs.mkdir(sb.dirs.backupMediaDir, { recursive: true });
     await fs.writeFile(path.join(sb.dirs.backupMediaDir, 'x.png'), 'XX');
     const backup = path.join(sb.dirs.backupDir, 'data-2026-03-01-ultima.json');
@@ -379,11 +384,314 @@ test('importar: si no se puede guardar el estado actual, no se importa nada', as
     // Un directorio con el nombre de la copia obliga a que falle.
     await fs.mkdir(path.join(sb.dirs.backupDir, 'antes-de-importar-2026-06-01-10-30-00.json'));
     const src = path.join(sb.cloud, 'c.json');
-    await fs.writeFile(src, JSON.stringify(sample(1)));
+    await fs.writeFile(src, JSON.stringify({ ...sample(1), trades: [{ id: 't', images: ['media://local/z.png'] }] }));
     await fs.mkdir(path.join(sb.cloud, 'media'));
     await fs.writeFile(path.join(sb.cloud, 'media', 'z.png'), 'Z');
     await assert.rejects(m.applyImport(await db.readImportFile(src), sample(1)), /no se ha importado nada/);
     assert.equal(await exists(path.join(sb.dirs.mediaDir, 'z.png')), false);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+/* ---------------------- Revisión: pérdidas de datos ---------------------- */
+
+const readMaybe = (f) => fs.readFile(f, 'utf8').catch(() => null);
+const rescues = async (dir) => (await fs.readdir(dir)).filter((n) => n.startsWith('rescate-'));
+
+test('tras un arranque con data.json corrupto, la copia del día no se pisa: se aparta', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    await db.createManager({ userDir: sb.userDir, now }).save(sample(5));
+    await fs.writeFile(sb.dirs.dataFile, '{ roto');
+
+    // Se cierra y se reabre la aplicación antes de guardar nada.
+    await db.createManager({ userDir: sb.userDir, now }).load();
+    const m = db.createManager({ userDir: sb.userDir, now });
+    assert.ok((await m.load()).recoveredFrom);
+    await m.save(sample(0));
+
+    const [name] = await rescues(sb.dirs.backupDir);
+    assert.ok(name, 'debe existir un rescate-*.json');
+    assert.equal((await readJson(path.join(sb.dirs.backupDir, name))).trades.length, 5);
+    assert.equal((await readJson(path.join(sb.dirs.backupDir, 'data-2026-03-01-ultima.json'))).trades.length, 0);
+
+    // Solo se aparta una vez: el siguiente guardado no genera más rescates.
+    await m.save(sample(1));
+    assert.equal((await rescues(sb.dirs.backupDir)).length, 1);
+    // Y el rescate no rota.
+    await db.rotate(sb.dirs.backupDir, 0);
+    assert.equal((await rescues(sb.dirs.backupDir)).length, 1);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('data.json ausente con copias: se avisa de la más reciente y se aparta la del día', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    await db.createManager({ userDir: sb.userDir, now }).save(sample(4));
+    await fs.rm(sb.dirs.dataFile);
+    const m = db.createManager({ userDir: sb.userDir, now });
+    const loaded = await m.load();
+    assert.equal(path.basename(loaded.missingWithBackup), 'data-2026-03-01-ultima.json');
+    await m.save(sample(0));
+    const [name] = await rescues(sb.dirs.backupDir);
+    assert.equal((await readJson(path.join(sb.dirs.backupDir, name))).trades.length, 4);
+
+    // Instalación nueva (sin copias): no hay aviso.
+    const fresh = await sandbox();
+    try {
+      assert.equal((await db.createManager({ userDir: fresh.userDir }).load()).missingWithBackup, undefined);
+    } finally {
+      await cleanup(fresh);
+    }
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('el rescate también se hace en la copia externa, aunque se reabra la app', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    const m0 = db.createManager({ userDir: sb.userDir, now });
+    await m0.save(sample(5));
+    await m0.setExternal(sb.cloud);
+    await m0.settle();
+    const copy = path.join(sb.cloud, db.EXTERNAL_SUBDIR);
+    await fs.writeFile(sb.dirs.dataFile, 'basura');
+
+    await db.createManager({ userDir: sb.userDir, now }).load(); // arranque que se cierra sin guardar
+    const m = db.createManager({ userDir: sb.userDir, now });
+    await m.load();
+    await m.save(sample(0));
+    await m.settle();
+
+    const [name] = await rescues(copy);
+    assert.ok(name);
+    assert.equal((await readJson(path.join(copy, name))).trades.length, 5);
+    assert.equal((await readJson(path.join(copy, 'data-2026-03-01-ultima.json'))).trades.length, 0);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('si no se puede apartar la copia del día, no se pisa y se avisa', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    await db.createManager({ userDir: sb.userDir, now }).save(sample(5));
+    await fs.writeFile(sb.dirs.dataFile, '{ roto');
+    const m = db.createManager({ userDir: sb.userDir, now });
+    await m.load();
+    // Un directorio donde iría el temporal del rescate hace fallar la copia.
+    await fs.mkdir(path.join(sb.dirs.backupDir, 'rescate-2026-03-01-12-00-00.json.tmp'));
+    const { warnings } = await m.save(sample(0));
+    assert.ok(warnings.some((w) => /rescate|apartar/i.test(w)));
+    assert.equal((await readJson(path.join(sb.dirs.backupDir, 'data-2026-03-01-ultima.json'))).trades.length, 5);
+    assert.equal((await readJson(sb.dirs.dataFile)).trades.length, 0); // lo nuevo sí se guarda
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('Copiar ahora valida el contenido antes de copiar', async () => {
+  const sb = await sandbox();
+  try {
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
+    await m.save(sample(3));
+    await m.setExternal(sb.cloud);
+    await m.settle();
+    const copy = path.join(sb.cloud, db.EXTERNAL_SUBDIR, 'data-2026-03-01-ultima.json');
+    const good = await read(copy);
+    await fs.writeFile(sb.dirs.dataFile, '{ roto');
+    await assert.rejects(m.copyNow(), /no es válido|dañado/);
+    await fs.writeFile(sb.dirs.dataFile, '{"accounts":[]}');
+    await assert.rejects(m.copyNow(), /no es válido|dañado/);
+    assert.equal(await read(copy), good);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('idle espera a la copia externa y al arrancar se pone al día', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    const m = db.createManager({ userDir: sb.userDir, now });
+    await m.save(sample(1));
+    await m.setExternal(sb.cloud);
+    await m.save(sample(2));
+    await m.idle();
+    const ultima = path.join(sb.cloud, db.EXTERNAL_SUBDIR, 'data-2026-03-01-ultima.json');
+    assert.equal((await readJson(ultima)).trades.length, 2);
+
+    // La copia externa se quedó atrasada (p. ej. nube desconectada al cerrar).
+    await fs.writeFile(sb.dirs.dataFile, JSON.stringify(sample(9)));
+    const m2 = db.createManager({ userDir: sb.userDir, now });
+    await m2.load();
+    await m2.settle();
+    assert.equal((await readJson(ultima)).trades.length, 9);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('config.json ilegible: se avisa, no se sobrescribe y no se apaga en silencio', async () => {
+  const sb = await sandbox();
+  try {
+    await fs.writeFile(sb.dirs.configFile, '{ no es json');
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
+    const status = await m.getExternal();
+    assert.match(status.configError, /config\.json/);
+    await assert.rejects(m.setExternal(sb.cloud), /config\.json/);
+    await assert.rejects(m.clearExternal(), /config\.json/);
+    await m.save(sample(1)); // el guardado normal no se resiente
+    assert.equal(await read(sb.dirs.configFile), '{ no es json');
+
+    // Sin config.json (ENOENT) todo es normal.
+    await fs.rm(sb.dirs.configFile);
+    const ok = await db.createManager({ userDir: sb.userDir }).getExternal();
+    assert.equal(ok.configError, null);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('copiar a la carpeta externa no reescribe config.json', async () => {
+  const sb = await sandbox();
+  try {
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
+    await m.save(sample(1));
+    await m.setExternal(sb.cloud);
+    const before = await read(sb.dirs.configFile);
+    await new Promise((r) => setTimeout(r, 30));
+    const mtime = (await fs.stat(sb.dirs.configFile)).mtimeMs;
+    await m.save(sample(2));
+    await m.copyNow();
+    await m.settle();
+    assert.equal(await read(sb.dirs.configFile), before);
+    assert.equal((await fs.stat(sb.dirs.configFile)).mtimeMs, mtime);
+    assert.ok((await m.getExternal()).lastOk);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('la copia local de capturas no retiene el guardado y avisa si falla', async () => {
+  const sb = await sandbox();
+  try {
+    await fs.mkdir(sb.dirs.mediaDir, { recursive: true });
+    await fs.writeFile(path.join(sb.dirs.mediaDir, 'a.png'), 'AAAA');
+    await fs.mkdir(sb.dirs.backupDir, { recursive: true });
+    await fs.writeFile(sb.dirs.backupMediaDir, 'soy un fichero, no una carpeta');
+    const warnings = [];
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1), onWarning: (w) => warnings.push(w) });
+    const result = await m.save(sample(1));
+    assert.deepEqual(result.warnings, []); // la respuesta no espera a las capturas
+    await m.settle();
+    assert.ok(warnings.at(-1) && /capturas/i.test(warnings.at(-1)));
+    // Cuando se arregla, el aviso se quita.
+    await fs.rm(sb.dirs.backupMediaDir);
+    await m.save(sample(2));
+    await m.settle();
+    assert.equal(warnings.at(-1), null);
+    assert.equal(await read(path.join(sb.dirs.backupMediaDir, 'a.png')), 'AAAA');
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('si falla la copia previa del día, se reintenta en el siguiente guardado', async () => {
+  const sb = await sandbox();
+  try {
+    await fs.writeFile(sb.dirs.dataFile, JSON.stringify(sample(5)));
+    await fs.mkdir(sb.dirs.backupDir, { recursive: true });
+    const block = path.join(sb.dirs.backupDir, 'data-2026-03-01.json.tmp');
+    await fs.mkdir(block);
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
+    const first = await m.save(sample(1));
+    assert.ok(first.warnings.length);
+    await fs.rm(block, { recursive: true });
+    await m.save(sample(2));
+    assert.equal((await readJson(path.join(sb.dirs.backupDir, 'data-2026-03-01.json'))).trades.length, 5);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('escritura atómica: reintenta el rename ante EPERM/EBUSY y falla si persiste', async () => {
+  const sb = await sandbox();
+  const realRename = fs.rename;
+  try {
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
+    let fails = 2;
+    fs.rename = async (...args) => {
+      if (fails-- > 0) throw Object.assign(new Error('bloqueado'), { code: 'EBUSY' });
+      return realRename(...args);
+    };
+    await m.save(sample(1));
+    assert.equal((await readJson(sb.dirs.dataFile)).trades.length, 1);
+    fs.rename = async () => {
+      throw Object.assign(new Error('denegado'), { code: 'EPERM' });
+    };
+    await assert.rejects(m.save(sample(2)), /denegado/);
+  } finally {
+    fs.rename = realRename;
+    await cleanup(sb);
+  }
+});
+
+test('importar: rellena lo que la interfaz da por hecho y rechaza elementos sin id', async () => {
+  const sb = await sandbox();
+  try {
+    const file = path.join(sb.cloud, 'incompleto.json');
+    await fs.writeFile(
+      file,
+      JSON.stringify({
+        accounts: [{ id: 'a' }],
+        trades: [{ id: 't', images: 'x' }],
+        journals: [{ id: 'j', blocks: [{ id: 'b', type: 'checklist' }] }],
+        strategies: [{ id: 's', risk: { maxTradesPerDay: 3 } }],
+        settings: 'raro',
+      })
+    );
+    const { db: out } = await db.readImportFile(file);
+    assert.deepEqual([out.trades[0].images, out.trades[0].tags, out.trades[0].stepsFollowed], [[], [], []]);
+    assert.deepEqual([out.journals[0].tags, out.journals[0].blocks[0].items], [[], []]);
+    assert.deepEqual([out.strategies[0].steps, out.strategies[0].risk.maxTradesPerDay, out.strategies[0].risk.minRiskReward], [[], 3, null]);
+    assert.equal(out.settings.locale, 'es-ES');
+    for (const bad of [{ accounts: [{ name: 'sin id' }], trades: [] }, { accounts: [], trades: [{ id: 't' }, 5] }]) {
+      await fs.writeFile(file, JSON.stringify(bad));
+      await assert.rejects(db.readImportFile(file), /identificador/);
+    }
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('importar: solo se copian las capturas que cita el JSON', async () => {
+  const sb = await sandbox();
+  try {
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
+    const src = path.join(sb.cloud, 'c');
+    await fs.mkdir(path.join(src, 'media'), { recursive: true });
+    for (const n of ['citada.png', 'ajena.png', 'en-diario.png']) await fs.writeFile(path.join(src, 'media', n), n);
+    await fs.writeFile(
+      path.join(src, 'd.json'),
+      JSON.stringify({
+        accounts: [],
+        trades: [{ id: 't', images: ['media://local/citada.png', 'media://local/..%2F..%2Fescapa.png'] }],
+        journals: [{ id: 'j', blocks: [{ id: 'b', type: 'image', src: 'media://local/en-diario.png' }] }],
+      })
+    );
+    await fs.writeFile(path.join(src, 'escapa.png'), 'fuera');
+    const prepared = await db.readImportFile(path.join(src, 'd.json'));
+    await m.applyImport(prepared, sample(0));
+    assert.deepEqual((await fs.readdir(sb.dirs.mediaDir)).sort(), ['citada.png', 'en-diario.png']);
   } finally {
     await cleanup(sb);
   }
