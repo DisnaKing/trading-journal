@@ -1,0 +1,172 @@
+# Trading Journal
+
+Diario de trading de escritorio para Windows. Todo se guarda en tu ordenador:
+no hay servidor, ni cuenta, ni conexión a internet.
+
+## Qué hace
+
+- **Resumen (home)** — resultado total en dinero y en porcentaje, balance
+  actual, acierto, factor de beneficio, racha y máxima caída. Debajo, el
+  calendario mensual con cada día en verde o rojo según su resultado, con el
+  importe y el porcentaje de la jornada, más una columna de totales por semana.
+  Completan la pantalla la curva de capital, el detalle del día que selecciones
+  y el desglose por símbolo.
+- **Operaciones** — todas tus entradas con buscador y filtros por resultado,
+  estrategia y fechas. Cada operación guarda precios, tamaño, comisiones, stop,
+  riesgo, múltiplo de R, sesión de mercado, estrategia, etiquetas, una nota de
+  ejecución de 1 a 5, texto libre y capturas de pantalla.
+- **Estadísticas** — rendimiento por símbolo, estrategia, sesión, día de la
+  semana, hora de entrada, etiqueta, dirección y mes, reparto por múltiplo de R
+  y la relación entre lo bien que ejecutaste el plan y lo que ganaste.
+- **Cuentas** — tantas como quieras, cada una con su broker, moneda, capital
+  inicial, color y la estrategia que operas en ella. Las de fondeo muestran
+  además el progreso hacia el objetivo y cuánta pérdida máxima llevas
+  consumida. Puedes ver una cuenta sola o todas juntas.
+- **Estrategias** — cada estrategia son sus pasos de ejecución y sus límites de
+  riesgo. Los pasos aparecen como checklist al guardar cada operación y algunos
+  pueden marcarse como críticos. Los límites (riesgo máximo por operación,
+  objetivo mínimo en R, operaciones al día, pérdida máxima diaria y cuántas
+  pérdidas seguidas antes de parar) no se marcan a mano: se comprueban solos.
+- **Disciplina**, en el resumen — qué porcentaje de tu plan sigues de verdad.
+  Muestra la media del seguimiento de todas tus operaciones, el porcentaje de
+  límites de riesgo respetados, una nota global, qué pasos te saltas más a
+  menudo y cuánto dinero has hecho siguiendo el plan frente a saltándotelo.
+- **Backtesting** — sesiones independientes, con su hipótesis, instrumento,
+  temporalidad, periodo y capital de partida. Sus operaciones viven aparte y no
+  tocan el resultado de tus cuentas reales. Cada sesión tiene su propia curva,
+  sus estadísticas y un espacio para las conclusiones.
+- **Diario** — entradas con bloques: títulos, texto, imágenes con pie de foto,
+  checklists, citas, separadores y operaciones enlazadas. Arrastra capturas o
+  pégalas con `Ctrl+V` en cualquier punto. Hay plantillas para la revisión
+  diaria, la semanal, el plan de trading y el análisis de un error.
+
+## Cómo se usa
+
+```bash
+npm install
+```
+
+Durante el desarrollo, con recarga en caliente:
+
+```bash
+npm run dev
+```
+
+Para abrirla como aplicación normal:
+
+```bash
+npm start
+```
+
+Para generar el instalador de Windows (queda en `release/`):
+
+```bash
+npm run dist
+```
+
+Otros comandos: `npm run typecheck` revisa los tipos y `npm run icon`
+regenera el icono.
+
+## Atajos
+
+- `Ctrl+N` — registrar una operación
+- `Ctrl+V` — pegar una captura en el diario o en el formulario de operación
+- `Esc` — cerrar la ventana emergente que tengas abierta
+
+## Dónde están tus datos
+
+En `%APPDATA%\Trading Journal`:
+
+- `data.json` — cuentas, estrategias, operaciones, backtests y entradas del diario
+- `media/` — las imágenes que pegas o arrastras, copiadas a disco
+- `backups/` — una copia automática al día, guardando las 15 más recientes
+
+Desde **Ajustes** puedes abrir esa carpeta, exportar una copia de seguridad a
+donde quieras e importarla de vuelta. El botón de datos de ejemplo llena la
+aplicación con una cuenta ficticia para ver cómo queda todo con contenido; lo
+que ya tengas no se toca.
+
+## Cómo se calculan las cifras
+
+- Solo cuentan las operaciones **cerradas**; las que marcas como abiertas
+  quedan registradas pero no afectan a ningún número.
+- El resultado de un día se imputa a su **fecha de cierre**, que es cuando se
+  realiza el beneficio o la pérdida.
+- El **porcentaje diario** se calcula sobre el balance con el que empezó esa
+  jornada, no sobre el capital inicial. Así un 1 % de enero y uno de diciembre
+  significan lo mismo.
+- El **porcentaje total** sí va sobre el capital inicial de la cuenta.
+- El **múltiplo de R** sale de dividir el resultado entre el riesgo que anotaste
+  en esa operación. Si no anotas riesgo, esa operación no entra en las medias
+  de R.
+- El **factor de beneficio** es la suma de las ganancias dividida entre la suma
+  de las pérdidas.
+- La **máxima caída** se mide operación a operación sobre la curva de capital,
+  desde cada máximo alcanzado.
+
+Sobre la disciplina:
+
+- El **seguimiento del plan** de una operación es cuántos pasos marcaste entre
+  el total que tenía la estrategia en ese momento. El número de pasos se guarda
+  con la operación, así que editar la estrategia más adelante no cambia lo que
+  ya está registrado.
+- El porcentaje que ves en el resumen es la **media de esos porcentajes**, una
+  operación un voto, sin ponderar por dinero.
+- Una operación cuenta como **fuera de plan** si se queda por debajo del 80 % o
+  si le falta algún paso marcado como crítico.
+- El **riesgo respetado** es el porcentaje de comprobaciones superadas sobre
+  todas las que se pudieron hacer. Cada límite se comprueba solo cuando hay
+  datos para ello: si no anotas el riesgo de una operación, esa operación no
+  entra en la comprobación del riesgo máximo.
+- Los límites en porcentaje se miden sobre el **balance con el que empezó el
+  día**, igual que el resultado diario.
+- Los límites de jornada (operaciones al día, pérdida diaria, parar tras varias
+  pérdidas) se comprueban una vez por día, no por operación.
+
+Al ver "todas las cuentas" a la vez, los capitales iniciales se suman. Si
+mezclas cuentas en monedas distintas, los importes se muestran en la moneda más
+repetida sin convertir: para comparar de verdad, mira cada cuenta por separado.
+
+## Estilo
+
+Oscuro **OLED**: fondo negro puro, superficies que suben por luminancia en vez
+de por sombra (`#121212` para tarjetas, `#1a1a1a` para campos), esquinas de
+10px, tipografía de sistema y transiciones de 150 ms. Pensado para mirar
+números durante horas sin que canse la vista.
+
+El reparto de color es la regla que lo mantiene legible:
+
+| Color | Hex | Para qué |
+| --- | --- | --- |
+| Azul | `#3D9BFF` | Interfaz: botón principal, sección activa, foco, día de hoy |
+| Verde | `#39FF14` | Resultados en positivo |
+| Rojo | `#FF6B6B` | Resultados en negativo |
+| Ámbar | `#FFC14D` | Avisos y valoraciones |
+
+El verde y el rojo están **reservados a los resultados**: si algo aparece verde
+en esta aplicación es porque se ha ganado dinero, nunca porque sea un botón.
+Por eso las acciones son azules. Los días del calendario usan versiones
+apagadas de esos mismos colores como fondo (`#0F2A0C` y `#2A0D0D`) con la cifra
+en el tono vivo encima.
+
+En tema claro cambian los valores pero no los papeles: el azul baja a `#0A63D4`
+y el verde a `#12873F` para conservar 4,5:1 sobre blanco, ya que el verde neón
+sobre fondo claro es ilegible.
+
+Todo sale de variables CSS al principio de `src/styles.css`: cambiar `--accent`
+cambia el color de acción en toda la aplicación.
+
+## Cómo está hecho
+
+Electron con React y TypeScript, empaquetado con Vite. Los datos se guardan en
+un único JSON con escritura atómica (primero a un fichero temporal y luego se
+renombra), de modo que un cierre inesperado no deja la base a medias. La
+interfaz no tiene acceso a Node: todo lo que toca el disco pasa por el puente
+definido en `electron/preload.js`.
+
+```
+electron/     proceso principal y puente con el sistema de ficheros
+src/lib/      cálculo de métricas y disciplina, formato, almacenamiento
+src/components/  calendario, gráficos, formularios, editor de bloques
+src/views/    una carpeta por sección de la aplicación
+```
