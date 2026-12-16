@@ -146,6 +146,7 @@ export const useStore = create<State>((set, get) => {
       void storage.getExternal().then((external) => set({ external }));
       storage.onBackupStatus((external) => set({ external }));
       storage.onBackupWarning((mediaWarning) => set({ mediaWarning }));
+      storage.onNotice((notice) => set({ notice }));
       const db: Database = { ...EMPTY_DB, ...loaded.db };
       // La cuenta activa guardada puede haberse borrado entre sesiones.
       const saved = db.settings?.activeAccountId ?? null;

@@ -29,6 +29,13 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('backup:warning', listener);
   },
 
+  // El aviso de recuperación cambia cuando se aparta un rescate al guardar.
+  onNotice: (callback) => {
+    const listener = (_e, notice) => callback(notice);
+    ipcRenderer.on('notice:update', listener);
+    return () => ipcRenderer.removeListener('notice:update', listener);
+  },
+
   // Al cerrar, main pide vaciar el guardado pendiente y espera la respuesta.
   onFlushRequest: (handler) => {
     const listener = async (_e, id) => {
