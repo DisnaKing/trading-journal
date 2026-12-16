@@ -124,7 +124,7 @@ export function TradeForm({
   const computed = useMemo(
     () =>
       canCompute
-        ? computePnl(draft.direction, draft.entryPrice, draft.exitPrice as number, draft.quantity, draft.fees)
+        ? Number(computePnl(draft.direction, draft.entryPrice, draft.exitPrice as number, draft.quantity, draft.fees).toFixed(2))
         : null,
     [canCompute, draft.direction, draft.entryPrice, draft.exitPrice, draft.quantity, draft.fees]
   );
