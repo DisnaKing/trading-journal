@@ -1,9 +1,11 @@
 /**
  * Cola de guardado de la interfaz, sin dependencias de React ni de Electron
  * para poder probarla. Garantiza que:
- *  - nunca hay dos guardados a la vez;
+ *  - normalmente no hay dos guardados a la vez;
  *  - si falla, el estado se conserva y se reintenta solo;
- *  - un guardado viejo que falla nunca pisa a uno más nuevo.
+ *  - un guardado viejo que falla nunca pisa a uno más nuevo (cada estado lleva un número);
+ *  - al recargar, lo pendiente sale en el acto aunque haya otro guardado en curso
+ *    (la cola del proceso principal mantiene el orden).
  */
 
 export type SaveOutcome = { ok: true; warnings?: string[] } | { ok: false; error: string };
@@ -27,8 +29,10 @@ export interface SaverOptions<T> {
 
 export interface Saver<T> {
   schedule(value: T): void;
-  /** Guarda ya lo pendiente. Devuelve true si no queda nada sin guardar. */
+  /** Guarda ya lo pendiente y espera a todo. Devuelve true si no queda nada sin guardar. */
   flush(): Promise<boolean>;
+  /** Envía ya lo pendiente sin esperar a un guardado en curso (para beforeunload). */
+  sendNow(): void;
   hasPending(): boolean;
 }
 
@@ -41,7 +45,11 @@ export function createSaver<T>(options: SaverOptions<T>): Saver<T> {
 
   let latest: T | undefined;
   let hasLatest = false;
+  let seq = 0; // número del último estado programado
+  let latestSeq = 0;
+  let sentSeq = 0; // número del último estado enviado
   let inFlight: Promise<boolean> | null = null;
+  const attempts = new Set<Promise<boolean>>();
   let timer: unknown = null;
   let state: SaverState = { error: null, savedAt: null, warnings: [] };
 
@@ -50,39 +58,64 @@ export function createSaver<T>(options: SaverOptions<T>): Saver<T> {
     options.onChange(state);
   };
 
-  const arm = (ms: number) => {
+  const clear = () => {
     if (timer !== null) clearTimer(timer);
+    timer = null;
+  };
+
+  const arm = (ms: number) => {
+    clear();
     timer = setTimer(() => {
       timer = null;
       void run();
     }, ms);
   };
 
+  /** Envía un estado. Si falla y sigue siendo el más nuevo, vuelve a quedar pendiente. */
+  function attempt(snapshot: T, n: number): Promise<boolean> {
+    sentSeq = n;
+    const p = (async () => {
+      let outcome: SaveOutcome;
+      try {
+        outcome = await options.save(snapshot);
+      } catch (err) {
+        outcome = { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+      if (outcome.ok) {
+        emit({ error: null, savedAt: now(), warnings: outcome.warnings ?? [] });
+        return true;
+      }
+      // Un fallo de un estado ya superado no cuenta: lo que vale es lo más nuevo.
+      if (n === sentSeq && !hasLatest) {
+        latest = snapshot;
+        latestSeq = n;
+        hasLatest = true;
+        emit({ error: outcome.error });
+        arm(retryMs);
+      } else if (n >= latestSeq && n === sentSeq) {
+        emit({ error: outcome.error });
+      }
+      return false;
+    })();
+    attempts.add(p);
+    void p.finally(() => attempts.delete(p));
+    return p;
+  }
+
+  function take(): { value: T; n: number } {
+    const value = latest as T;
+    hasLatest = false;
+    latest = undefined;
+    return { value, n: latestSeq };
+  }
+
   function run(): Promise<boolean> {
     // Si llega algo nuevo justo cuando termina el guardado en curso, se encadena otro.
     if (inFlight) return inFlight.then((ok) => (ok && hasLatest ? run() : ok));
     const current: Promise<boolean> = (async () => {
       while (hasLatest) {
-        const snapshot = latest as T;
-        hasLatest = false;
-        latest = undefined;
-        let outcome: SaveOutcome;
-        try {
-          outcome = await options.save(snapshot);
-        } catch (err) {
-          outcome = { ok: false, error: err instanceof Error ? err.message : String(err) };
-        }
-        if (!outcome.ok) {
-          // Si mientras tanto llegó un estado más nuevo, ese es el que vale: el viejo se descarta.
-          if (!hasLatest) {
-            latest = snapshot;
-            hasLatest = true;
-          }
-          emit({ error: outcome.error });
-          arm(retryMs);
-          return false;
-        }
-        emit({ error: null, savedAt: now(), warnings: outcome.warnings ?? [] });
+        const { value, n } = take();
+        if (!(await attempt(value, n))) return false;
       }
       return true;
     })();
@@ -96,16 +129,22 @@ export function createSaver<T>(options: SaverOptions<T>): Saver<T> {
   return {
     schedule(value) {
       latest = value;
+      latestSeq = ++seq;
       hasLatest = true;
       arm(debounceMs);
     },
-    flush() {
-      if (timer !== null) {
-        clearTimer(timer);
-        timer = null;
-      }
-      return run();
+    async flush() {
+      clear();
+      await run();
+      await Promise.all([...attempts]);
+      return !hasLatest && state.error === null;
     },
-    hasPending: () => hasLatest || inFlight !== null,
+    sendNow() {
+      if (!hasLatest) return;
+      clear();
+      const { value, n } = take();
+      void attempt(value, n);
+    },
+    hasPending: () => hasLatest || inFlight !== null || attempts.size > 0,
   };
 }

@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('backup:status', listener);
   },
 
+  onBackupWarning: (callback) => {
+    const listener = (_e, message) => callback(message);
+    ipcRenderer.on('backup:warning', listener);
+    return () => ipcRenderer.removeListener('backup:warning', listener);
+  },
+
   // Al cerrar, main pide vaciar el guardado pendiente y espera la respuesta.
   onFlushRequest: (handler) => {
     const listener = async (_e, id) => {

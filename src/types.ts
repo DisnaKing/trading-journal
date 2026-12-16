@@ -218,7 +218,7 @@ export type Failure = { ok: false; error: string };
 
 /** Si la lectura falla (o el fichero estaba corrupto) la interfaz lo tiene que enseñar. */
 export type LoadResult =
-  | { ok: true; db: Database; recoveredFrom?: string }
+  | { ok: true; db: Database; recoveredFrom?: string; missingWithBackup?: string }
   | Failure;
 
 export type SaveResult = { ok: true; warnings: string[] } | Failure;
@@ -231,6 +231,8 @@ export interface ExternalStatus {
   /** Fecha ISO de la última copia correcta. */
   lastOk: string | null;
   error: string | null;
+  /** config.json ilegible: la segunda copia está parada hasta que se arregle. */
+  configError: string | null;
   busy: boolean;
 }
 
@@ -257,6 +259,8 @@ export interface ElectronApi {
   clearExternal(): Promise<ExternalResult>;
   copyExternalNow(): Promise<ExternalResult>;
   onBackupStatus(callback: (status: ExternalStatus) => void): () => void;
+  /** Aviso de la copia local de capturas (null cuando se arregla). */
+  onBackupWarning(callback: (message: string | null) => void): () => void;
   /** Al cerrar la ventana, el proceso principal pide vaciar lo pendiente; devuelve si quedó todo guardado. */
   onFlushRequest(handler: () => Promise<boolean>): () => void;
   appInfo(): Promise<AppInfo>;

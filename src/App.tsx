@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { Trade } from './types';
-import { flushSave, useCurrency, useInitialBalance, useStore, type View } from './store';
+import { flushSave, sendPendingNow, useCurrency, useInitialBalance, useStore, type View } from './store';
 import { Sidebar } from './components/Sidebar';
 import { TradeForm, type TradeDraft } from './components/TradeForm';
 import { Toast } from './components/ui';
@@ -63,7 +63,8 @@ export default function App() {
 
   // Al recargar se intenta escribir lo pendiente; al cerrar, main pide vaciarlo y espera el resultado.
   useEffect(() => {
-    const onUnload = () => void flushSave();
+    // Al recargar no hay tiempo de esperar: lo pendiente sale ya hacia el proceso principal.
+    const onUnload = () => sendPendingNow();
     window.addEventListener('beforeunload', onUnload);
     const stopFlush = storage.onFlushRequest(flushSave);
     return () => {

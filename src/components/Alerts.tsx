@@ -7,12 +7,15 @@ export function Alerts() {
   const recoveredFrom = useStore((s) => s.recoveredFrom);
   const external = useStore((s) => s.external);
   const backupWarning = useStore((s) => s.backupWarning);
+  const missingBackup = useStore((s) => s.missingBackup);
+  const mediaWarning = useStore((s) => s.mediaWarning);
   const retrySave = useStore((s) => s.retrySave);
   const dismissRecovered = useStore((s) => s.dismissRecovered);
   const go = useStore((s) => s.go);
 
-  const externalError = external?.folder ? external.error : null;
-  if (!saveError && !recoveredFrom && !externalError && !backupWarning) return null;
+  const externalError = external?.configError ?? (external?.folder ? external.error : null);
+  const copyWarning = backupWarning ?? mediaWarning;
+  if (!saveError && !recoveredFrom && !missingBackup && !externalError && !copyWarning) return null;
 
   return (
     <div className="alerts" role="alert">
@@ -47,12 +50,30 @@ export function Alerts() {
         </div>
       )}
 
+      {missingBackup && (
+        <div className="alert">
+          <AlertTriangle size={16} />
+          <div className="alert-text">
+            <strong>No se ha encontrado data.json y la aplicación ha arrancado vacía.</strong>
+            <span>
+              La copia más reciente es <code>{missingBackup}</code>. Puedes importarla desde Ajustes.
+            </span>
+          </div>
+          <button className="btn" onClick={() => go({ name: 'settings' })}>
+            Ir a Ajustes
+          </button>
+          <button className="btn btn-ghost" onClick={dismissRecovered}>
+            Entendido
+          </button>
+        </div>
+      )}
+
       {externalError && (
         <div className="alert">
           <AlertTriangle size={16} />
           <div className="alert-text">
-            <strong>No se ha podido hacer la segunda copia.</strong>
-            <span>{externalError} Tus datos siguen guardados en este ordenador.</span>
+            <strong>{external?.configError ? 'La segunda copia está parada.' : 'No se ha podido hacer la segunda copia.'}</strong>
+            <span>{externalError}{external?.configError ? '' : ' Tus datos siguen guardados en este ordenador.'}</span>
           </div>
           <button className="btn" onClick={() => go({ name: 'settings' })}>
             Ir a Ajustes
@@ -60,12 +81,12 @@ export function Alerts() {
         </div>
       )}
 
-      {backupWarning && (
+      {copyWarning && (
         <div className="alert">
           <AlertTriangle size={16} />
           <div className="alert-text">
             <strong>Los cambios se han guardado, pero ha fallado una copia de seguridad.</strong>
-            <span>{backupWarning}</span>
+            <span>{copyWarning}</span>
           </div>
         </div>
       )}
