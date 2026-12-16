@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { computeMetrics } from '../lib/calc';
 import { money, percent, ratio, shortDate } from '../lib/format';
 import { storage } from '../lib/storage';
-import { Empty, Field, Modal, NumberInput } from '../components/ui';
+import { Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
 
 const STATUS: { value: BacktestStatus; label: string; badge: string }[] = [
   { value: 'en-curso', label: 'En curso', badge: 'badge amber' },
@@ -191,112 +191,116 @@ export function BacktestForm({
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  return (
-    <Modal
-      title={backtest ? 'Editar sesión' : 'Nueva sesión de backtesting'}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn" onClick={onClose}>
-            Cancelar
-          </button>
-          <button className="btn btn-primary" onClick={() => onSave(form)} disabled={!form.name.trim()}>
-            {backtest ? 'Guardar' : 'Crear sesión'}
-          </button>
-        </>
-      }
-    >
-      <div className="form-grid">
-        <Field label="Nombre de la sesión">
-          <input
-            className="input"
-            autoFocus
-            placeholder="Breakout NQ — septiembre"
-            value={form.name}
-            onChange={(e) => set('name', e.target.value)}
-          />
-        </Field>
-        <Field label="Estrategia">
-          <input
-            className="input"
-            placeholder="Ruptura de rango asiático"
-            value={form.strategy}
-            onChange={(e) => set('strategy', e.target.value)}
-          />
-        </Field>
-        <Field label="Instrumento">
-          <input
-            className="input"
-            placeholder="NQ, EURUSD…"
-            value={form.instrument}
-            onChange={(e) => set('instrument', e.target.value.toUpperCase())}
-          />
-        </Field>
-        <Field label="Temporalidad">
-          <input
-            className="input"
-            placeholder="5m, 1h, diario…"
-            value={form.timeframe}
-            onChange={(e) => set('timeframe', e.target.value)}
-          />
-        </Field>
-        <Field label="Desde">
-          <input
-            className="input"
-            type="date"
-            value={form.periodFrom ?? ''}
-            onChange={(e) => set('periodFrom', e.target.value || null)}
-          />
-        </Field>
-        <Field label="Hasta">
-          <input
-            className="input"
-            type="date"
-            value={form.periodTo ?? ''}
-            onChange={(e) => set('periodTo', e.target.value || null)}
-          />
-        </Field>
-        <Field label="Capital de partida">
-          <NumberInput value={form.startingBalance} onChange={(v) => set('startingBalance', v ?? 0)} />
-        </Field>
-        <Field label="Moneda">
-          <select
-            className="select"
-            value={form.currency}
-            onChange={(e) => set('currency', e.target.value as Currency)}
-          >
-            <option value="EUR">Euro (€)</option>
-            <option value="USD">Dólar ($)</option>
-            <option value="GBP">Libra (£)</option>
-          </select>
-        </Field>
-        <Field label="Riesgo por operación (%)">
-          <NumberInput value={form.riskPerTrade} onChange={(v) => set('riskPerTrade', v)} />
-        </Field>
-        <Field label="Estado">
-          <select
-            className="select"
-            value={form.status}
-            onChange={(e) => set('status', e.target.value as BacktestStatus)}
-          >
-            {STATUS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+  const { hasInvalid, Provider } = useNumberValidity();
 
-      <Field label="Hipótesis" hint="Qué quieres comprobar con esta prueba">
-        <textarea
-          className="textarea"
-          style={{ minHeight: 64 }}
-          placeholder="Si entro en la ruptura del rango de Asia con stop al otro lado…"
-          value={form.hypothesis}
-          onChange={(e) => set('hypothesis', e.target.value)}
-        />
-      </Field>
-    </Modal>
+  return (
+    <Provider>
+      <Modal
+        title={backtest ? 'Editar sesión' : 'Nueva sesión de backtesting'}
+        onClose={onClose}
+        footer={
+          <>
+            <button className="btn" onClick={onClose}>
+              Cancelar
+            </button>
+            <button className="btn btn-primary" onClick={() => onSave(form)} disabled={!form.name.trim() || hasInvalid}>
+              {backtest ? 'Guardar' : 'Crear sesión'}
+            </button>
+          </>
+        }
+      >
+        <div className="form-grid">
+          <Field label="Nombre de la sesión">
+            <input
+              className="input"
+              autoFocus
+              placeholder="Breakout NQ — septiembre"
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+            />
+          </Field>
+          <Field label="Estrategia">
+            <input
+              className="input"
+              placeholder="Ruptura de rango asiático"
+              value={form.strategy}
+              onChange={(e) => set('strategy', e.target.value)}
+            />
+          </Field>
+          <Field label="Instrumento">
+            <input
+              className="input"
+              placeholder="NQ, EURUSD…"
+              value={form.instrument}
+              onChange={(e) => set('instrument', e.target.value.toUpperCase())}
+            />
+          </Field>
+          <Field label="Temporalidad">
+            <input
+              className="input"
+              placeholder="5m, 1h, diario…"
+              value={form.timeframe}
+              onChange={(e) => set('timeframe', e.target.value)}
+            />
+          </Field>
+          <Field label="Desde">
+            <input
+              className="input"
+              type="date"
+              value={form.periodFrom ?? ''}
+              onChange={(e) => set('periodFrom', e.target.value || null)}
+            />
+          </Field>
+          <Field label="Hasta">
+            <input
+              className="input"
+              type="date"
+              value={form.periodTo ?? ''}
+              onChange={(e) => set('periodTo', e.target.value || null)}
+            />
+          </Field>
+          <Field label="Capital de partida">
+            <NumberInput kind="amount" value={form.startingBalance} onChange={(v) => set('startingBalance', v ?? 0)} />
+          </Field>
+          <Field label="Moneda">
+            <select
+              className="select"
+              value={form.currency}
+              onChange={(e) => set('currency', e.target.value as Currency)}
+            >
+              <option value="EUR">Euro (€)</option>
+              <option value="USD">Dólar ($)</option>
+              <option value="GBP">Libra (£)</option>
+            </select>
+          </Field>
+          <Field label="Riesgo por operación (%)">
+            <NumberInput kind="price" value={form.riskPerTrade} onChange={(v) => set('riskPerTrade', v)} />
+          </Field>
+          <Field label="Estado">
+            <select
+              className="select"
+              value={form.status}
+              onChange={(e) => set('status', e.target.value as BacktestStatus)}
+            >
+              {STATUS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <Field label="Hipótesis" hint="Qué quieres comprobar con esta prueba">
+          <textarea
+            className="textarea"
+            style={{ minHeight: 64 }}
+            placeholder="Si entro en la ruptura del rango de Asia con stop al otro lado…"
+            value={form.hypothesis}
+            onChange={(e) => set('hypothesis', e.target.value)}
+          />
+        </Field>
+      </Modal>
+    </Provider>
   );
 }

@@ -1451,3 +1451,6 @@ table.table {
   border: 1px solid var(--border);
   color: var(--text-dim);
 }
+
+.number-hint { font-size: 11px; color: var(--text-dim); }
+.number-hint.bad { color: var(--red-text); }
