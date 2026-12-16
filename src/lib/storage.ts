@@ -1,4 +1,4 @@
-import type { Database, ElectronApi } from '../types';
+import type { Database, ElectronApi, ExternalStatus, Failure } from '../types';
 
 /**
  * La app habla siempre con este objeto, nunca con window.api directamente.
@@ -8,14 +8,56 @@ import type { Database, ElectronApi } from '../types';
 
 const LS_KEY = 'trading-journal-db';
 
+const EMPTY: Database = {
+  version: 1,
+  accounts: [],
+  strategies: [],
+  trades: [],
+  backtests: [],
+  journals: [],
+  settings: { locale: 'es-ES', activeAccountId: null },
+};
+
+const NO_EXTERNAL: ExternalStatus = { folder: null, copyDir: null, lastOk: null, error: null, busy: false };
+const DESKTOP_ONLY: Failure = { ok: false, error: 'Solo está disponible en la aplicación de escritorio.' };
+
+/** Versión corta de la validación de electron/db.js, para el modo navegador. */
+function validateBackup(parsed: unknown): Database | string {
+  const isList = (v: unknown) => Array.isArray(v);
+  const obj = parsed as Record<string, unknown> | null;
+  if (!obj || typeof obj !== 'object' || !isList(obj.accounts) || !isList(obj.trades)) {
+    return 'El fichero no es una copia de Trading Journal.';
+  }
+  for (const key of ['strategies', 'backtests', 'journals']) {
+    if (obj[key] !== undefined && !isList(obj[key])) return `El fichero no es válido: "${key}" no es una lista correcta.`;
+  }
+  return { ...EMPTY, ...(obj as unknown as Partial<Database>) };
+}
+
 const browserFallback: ElectronApi = {
   async loadDb() {
-    const raw = localStorage.getItem(LS_KEY);
-    return raw ? (JSON.parse(raw) as Database) : (null as unknown as Database);
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return { ok: true, db: EMPTY };
+      try {
+        return { ok: true, db: { ...EMPTY, ...(JSON.parse(raw) as Database) } };
+      } catch {
+        // Se aparta el texto roto en vez de pisarlo en el próximo guardado.
+        const apart = `${LS_KEY}-corrupto-${Date.now()}`;
+        localStorage.setItem(apart, raw);
+        return { ok: true, db: EMPTY, recoveredFrom: `localStorage (${apart})` };
+      }
+    } catch (err) {
+      return { ok: false, error: `No se ha podido leer el almacenamiento del navegador: ${String(err)}` };
+    }
   },
   async saveDb(db) {
-    localStorage.setItem(LS_KEY, JSON.stringify(db));
-    return true;
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(db));
+      return { ok: true, warnings: [] };
+    } catch (err) {
+      return { ok: false, error: String(err) };
+    }
   },
   async saveMedia(bytes, mime) {
     // Sin acceso a disco, la imagen se incrusta como data URL.
@@ -55,20 +97,47 @@ const browserFallback: ElectronApi = {
     a.download = 'trading-journal.json';
     a.click();
     URL.revokeObjectURL(url);
-    return 'descargas';
+    return { ok: true, path: 'descargas' };
   },
   async importBackup() {
-    return await new Promise<Database | null>((resolve) => {
+    return await new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'application/json';
       input.onchange = async () => {
         const file = input.files?.[0];
-        if (!file) return resolve(null);
-        resolve(JSON.parse(await file.text()) as Database);
+        if (!file) return resolve({ ok: true, canceled: true });
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(await file.text());
+        } catch {
+          return resolve({ ok: false, error: 'El fichero no es un JSON válido. No se ha cambiado nada.' });
+        }
+        const db = validateBackup(parsed);
+        if (typeof db === 'string') return resolve({ ok: false, error: db });
+        const sure = window.confirm('¿Sustituir todos los datos actuales por los del fichero?');
+        resolve(sure ? { ok: true, db, warnings: [] } : { ok: true, canceled: true });
       };
       input.click();
     });
+  },
+  async getExternal() {
+    return NO_EXTERNAL;
+  },
+  async chooseExternal() {
+    return DESKTOP_ONLY;
+  },
+  async clearExternal() {
+    return DESKTOP_ONLY;
+  },
+  async copyExternalNow() {
+    return DESKTOP_ONLY;
+  },
+  onBackupStatus() {
+    return () => {};
+  },
+  onFlushRequest() {
+    return () => {};
   },
   async appInfo() {
     return { dataDir: 'navegador (localStorage)', dataFile: '—', version: 'dev', electron: '—' };

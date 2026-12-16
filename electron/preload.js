@@ -11,7 +11,30 @@ contextBridge.exposeInMainWorld('api', {
   deleteMedia: (url) => ipcRenderer.invoke('media:delete', url),
 
   exportBackup: (db) => ipcRenderer.invoke('backup:export', db),
-  importBackup: () => ipcRenderer.invoke('backup:import'),
+  importBackup: (currentDb) => ipcRenderer.invoke('backup:import', currentDb),
+
+  getExternal: () => ipcRenderer.invoke('external:get'),
+  chooseExternal: () => ipcRenderer.invoke('external:choose'),
+  clearExternal: () => ipcRenderer.invoke('external:clear'),
+  copyExternalNow: () => ipcRenderer.invoke('external:copyNow'),
+  onBackupStatus: (callback) => {
+    const listener = (_e, status) => callback(status);
+    ipcRenderer.on('backup:status', listener);
+    return () => ipcRenderer.removeListener('backup:status', listener);
+  },
+
+  // Al cerrar, main pide vaciar el guardado pendiente y espera la respuesta.
+  onFlushRequest: (handler) => {
+    const listener = async (_e, id) => {
+      let ok = false;
+      try {
+        ok = Boolean(await handler());
+      } catch {}
+      ipcRenderer.send('app:flush-done', id, ok);
+    };
+    ipcRenderer.on('app:flush-request', listener);
+    return () => ipcRenderer.removeListener('app:flush-request', listener);
+  },
 
   appInfo: () => ipcRenderer.invoke('app:info'),
   openDataDir: () => ipcRenderer.invoke('app:openDataDir'),
