@@ -1,9 +1,9 @@
 const { app, BrowserWindow, ipcMain, protocol, net, dialog, shell, Menu } = require('electron');
 const path = require('node:path');
-const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
+const db = require('./db');
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -15,70 +15,31 @@ app.setName('Trading Journal');
    Rutas de datos. Todo vive en la carpeta de usuario de la app:
      %APPDATA%/Trading Journal/data.json  -> base de datos (JSON)
      %APPDATA%/Trading Journal/media/     -> imagenes copiadas
-     %APPDATA%/Trading Journal/backups/   -> copias automaticas
+     %APPDATA%/Trading Journal/backups/   -> copias automaticas (y backups/media)
+     %APPDATA%/Trading Journal/config.json -> ajustes de esta instalacion
 ------------------------------------------------------------------- */
 const userDir = () => app.getPath('userData');
 const dataFile = () => path.join(userDir(), 'data.json');
 const mediaDir = () => path.join(userDir(), 'media');
-const backupDir = () => path.join(userDir(), 'backups');
 
-function ensureDirs() {
-  for (const dir of [userDir(), mediaDir(), backupDir()]) {
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+let mainWindow = null;
+
+// Un solo gestor: todo lo que escribe data.json pasa por su cola.
+let manager = null;
+function getManager() {
+  if (!manager) {
+    manager = db.createManager({
+      userDir: userDir(),
+      onExternalStatus: (status) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('backup:status', status);
+      },
+    });
   }
+  return manager;
 }
 
-const EMPTY_DB = {
-  version: 1,
-  accounts: [],
-  strategies: [],
-  trades: [],
-  backtests: [],
-  journals: [],
-  settings: { locale: 'es-ES', activeAccountId: null },
-};
-
-async function readDb() {
-  ensureDirs();
-  try {
-    const raw = await fsp.readFile(dataFile(), 'utf8');
-    return { ...EMPTY_DB, ...JSON.parse(raw) };
-  } catch (err) {
-    if (err.code === 'ENOENT') return EMPTY_DB;
-    // El fichero existe pero esta corrupto: lo apartamos en vez de pisarlo.
-    const broken = path.join(backupDir(), `corrupto-${Date.now()}.json`);
-    try { await fsp.copyFile(dataFile(), broken); } catch {}
-    return { ...EMPTY_DB, _recoveredFrom: broken };
-  }
-}
-
-// Escritura atomica: primero a .tmp y luego rename, para no quedarse
-// con un JSON a medias si la app se cierra durante el guardado.
-async function writeDb(db) {
-  ensureDirs();
-  const tmp = dataFile() + '.tmp';
-  await fsp.writeFile(tmp, JSON.stringify(db, null, 2), 'utf8');
-  await fsp.rename(tmp, dataFile());
-  return true;
-}
-
-// Una copia por dia, conservando las 15 mas recientes.
-async function rollingBackup(db) {
-  try {
-    ensureDirs();
-    const stamp = new Date().toISOString().slice(0, 10);
-    const target = path.join(backupDir(), `data-${stamp}.json`);
-    if (fs.existsSync(target)) return;
-    await fsp.writeFile(target, JSON.stringify(db), 'utf8');
-    const files = (await fsp.readdir(backupDir()))
-      .filter((f) => f.startsWith('data-'))
-      .sort()
-      .reverse();
-    for (const old of files.slice(15)) {
-      await fsp.unlink(path.join(backupDir(), old)).catch(() => {});
-    }
-  } catch {}
-}
+// Los errores esperados llegan a la interfaz como texto, no como "Error invoking remote method".
+const failure = (err) => ({ ok: false, error: err instanceof db.UserError ? err.message : `Error inesperado: ${err.message}` });
 
 /* ------------------------------------------------------------------
    Protocolo media:// para servir las imagenes guardadas en disco.
@@ -117,7 +78,7 @@ const EXT_BY_MIME = {
 };
 
 async function saveMedia(bytes, mime, originalName) {
-  ensureDirs();
+  await fsp.mkdir(mediaDir(), { recursive: true });
   const ext = EXT_BY_MIME[mime] || path.extname(originalName || '').toLowerCase() || '.png';
   const id = crypto.randomUUID() + ext;
   await fsp.writeFile(path.join(mediaDir(), id), Buffer.from(bytes));
@@ -126,11 +87,20 @@ async function saveMedia(bytes, mime, originalName) {
 
 /* ------------------------------- IPC ------------------------------- */
 function registerIpc() {
-  ipcMain.handle('db:load', () => readDb());
-  ipcMain.handle('db:save', async (_e, db) => {
-    await writeDb(db);
-    rollingBackup(db);
-    return true;
+  ipcMain.handle('db:load', async () => {
+    try {
+      return { ok: true, ...(await getManager().load()) };
+    } catch (err) {
+      return failure(err);
+    }
+  });
+  ipcMain.handle('db:save', async (_e, data) => {
+    try {
+      const { warnings } = await getManager().save(data);
+      return { ok: true, warnings };
+    } catch (err) {
+      return failure(err);
+    }
   });
 
   ipcMain.handle('media:save', (_e, payload) => saveMedia(payload.bytes, payload.mime, payload.name));
@@ -160,27 +130,76 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('backup:export', async (_e, db) => {
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-    const res = await dialog.showSaveDialog({
-      title: 'Exportar copia de seguridad',
-      defaultPath: path.join(app.getPath('documents'), `trading-journal-${stamp}.json`),
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-    });
-    if (res.canceled) return null;
-    await fsp.writeFile(res.filePath, JSON.stringify(db, null, 2), 'utf8');
-    return res.filePath;
+  ipcMain.handle('backup:export', async (_e, data) => {
+    try {
+      const res = await dialog.showOpenDialog(mainWindow, {
+        title: 'Elige dónde crear la carpeta de la copia',
+        defaultPath: app.getPath('documents'),
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (res.canceled) return { ok: true, canceled: true };
+      return { ok: true, path: await getManager().exportTo(res.filePaths[0], data) };
+    } catch (err) {
+      return failure(err);
+    }
   });
 
-  ipcMain.handle('backup:import', async () => {
-    const res = await dialog.showOpenDialog({
-      title: 'Importar copia de seguridad',
-      properties: ['openFile'],
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-    });
-    if (res.canceled) return null;
-    const raw = await fsp.readFile(res.filePaths[0], 'utf8');
-    return JSON.parse(raw);
+  // Todo el proceso va aquí: si se cancela la confirmación no se ha tocado nada.
+  ipcMain.handle('backup:import', async (_e, current) => {
+    try {
+      const res = await dialog.showOpenDialog(mainWindow, {
+        title: 'Importar copia de seguridad',
+        properties: ['openFile'],
+        filters: [{ name: 'Copia de Trading Journal (JSON)', extensions: ['json'] }],
+      });
+      if (res.canceled) return { ok: true, canceled: true };
+      const prepared = await db.readImportFile(res.filePaths[0]);
+      const count = (d) => `${(d.trades || []).filter((t) => !t.backtestId).length} operaciones y ${(d.journals || []).length} entradas de diario`;
+      const answer = await dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        buttons: ['Sustituir', 'Cancelar'],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Importar copia',
+        message: '¿Sustituir todos los datos actuales?',
+        detail:
+          `Ahora hay ${count(current || {})}. El fichero trae ${count(prepared.db)}.\n\n` +
+          'Antes de sustituir se guarda una copia de lo actual en la carpeta backups.',
+      });
+      if (answer.response !== 0) return { ok: true, canceled: true };
+      const applied = await getManager().applyImport(prepared, current);
+      return { ok: true, db: applied.db, warnings: applied.warnings };
+    } catch (err) {
+      return failure(err);
+    }
+  });
+
+  ipcMain.handle('external:get', () => getManager().getExternal());
+  ipcMain.handle('external:choose', async () => {
+    try {
+      const res = await dialog.showOpenDialog(mainWindow, {
+        title: 'Elegir carpeta para una segunda copia',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (res.canceled) return { ok: true, canceled: true };
+      return { ok: true, status: await getManager().setExternal(res.filePaths[0]) };
+    } catch (err) {
+      return failure(err);
+    }
+  });
+  ipcMain.handle('external:clear', async () => {
+    try {
+      return { ok: true, status: await getManager().clearExternal() };
+    } catch (err) {
+      return failure(err);
+    }
+  });
+  ipcMain.handle('external:copyNow', async () => {
+    try {
+      return { ok: true, status: await getManager().copyNow() };
+    } catch (err) {
+      return failure(err);
+    }
   });
 
   ipcMain.handle('app:info', () => ({
@@ -227,6 +246,7 @@ function createWindow() {
   });
 
   win.once('ready-to-show', () => win.show());
+  guardClose(win);
 
   if (isDev) {
     win.loadURL('http://localhost:5173');
@@ -241,6 +261,84 @@ function createWindow() {
   });
 
   return win;
+}
+
+/* ------------------------------------------------------------------
+   Cierre: antes de cerrar se pide a la interfaz que guarde lo pendiente
+   (hay un guardado diferido de 400 ms) y se espera a la cola de disco.
+   Con tiempos máximos, para que la ventana nunca quede imposible de cerrar.
+------------------------------------------------------------------- */
+const FLUSH_TIMEOUT_MS = 6000;
+const QUEUE_TIMEOUT_MS = 10000;
+
+function askRendererToFlush(win) {
+  const wc = win.webContents;
+  if (wc.isDestroyed() || wc.isCrashed()) return Promise.resolve(false);
+  if (wc.isLoading()) return Promise.resolve(true); // aún no hay nada que guardar
+  const id = crypto.randomUUID();
+  return new Promise((resolve) => {
+    const done = (ok) => {
+      clearTimeout(timer);
+      ipcMain.removeListener('app:flush-done', onDone);
+      resolve(ok);
+    };
+    const onDone = (_e, replyId, ok) => {
+      if (replyId === id) done(Boolean(ok));
+    };
+    const timer = setTimeout(() => done(false), FLUSH_TIMEOUT_MS);
+    ipcMain.on('app:flush-done', onDone);
+    wc.send('app:flush-request', id);
+  });
+}
+
+function waitQueue() {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(false), QUEUE_TIMEOUT_MS);
+  });
+  return Promise.race([getManager().idle().then(() => true), timeout]).finally(() => clearTimeout(timer));
+}
+
+function guardClose(win) {
+  let approved = false;
+  let busy = false;
+
+  win.on('close', (event) => {
+    if (approved) return;
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+
+    (async () => {
+      const flushed = await askRendererToFlush(win);
+      const drained = await waitQueue();
+      let close = flushed && drained;
+      if (!close && !win.isDestroyed()) {
+        const answer = await dialog.showMessageBox(win, {
+          type: 'warning',
+          buttons: ['Volver a la aplicación', 'Cerrar igualmente'],
+          defaultId: 0,
+          cancelId: 0,
+          title: 'Cambios sin guardar',
+          message: 'No se ha podido confirmar que los últimos cambios estén guardados.',
+          detail: 'Si cierras ahora, puedes perder lo último que has escrito.',
+        });
+        close = answer.response === 1;
+      }
+      if (close && !win.isDestroyed()) {
+        approved = true;
+        win.close();
+      }
+    })()
+      .catch(() => {
+        // Ante un fallo inesperado del propio cierre, no dejar la ventana atrapada.
+        approved = true;
+        if (!win.isDestroyed()) win.close();
+      })
+      .finally(() => {
+        busy = false;
+      });
+  });
 }
 
 function buildMenu() {
@@ -280,8 +378,6 @@ function buildMenu() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let mainWindow = null;
-
   app.on('second-instance', () => {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -289,7 +385,6 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    ensureDirs();
     registerMediaProtocol();
     registerIpc();
     buildMenu();
