@@ -23,6 +23,9 @@ const dataFile = () => path.join(userDir(), 'data.json');
 const mediaDir = () => path.join(userDir(), 'media');
 
 let mainWindow = null;
+const send = (channel, payload) => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+};
 
 // Un solo gestor: todo lo que escribe data.json pasa por su cola.
 let manager = null;
@@ -30,9 +33,8 @@ function getManager() {
   if (!manager) {
     manager = db.createManager({
       userDir: userDir(),
-      onExternalStatus: (status) => {
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('backup:status', status);
-      },
+      onExternalStatus: (status) => send('backup:status', status),
+      onWarning: (message) => send('backup:warning', message),
     });
   }
   return manager;
@@ -246,7 +248,7 @@ function createWindow() {
   });
 
   win.once('ready-to-show', () => win.show());
-  guardClose(win);
+  guardWindow(win);
 
   if (isDev) {
     win.loadURL('http://localhost:5173');
@@ -299,47 +301,69 @@ function waitQueue() {
   return Promise.race([getManager().idle().then(() => true), timeout]).finally(() => clearTimeout(timer));
 }
 
-function guardClose(win) {
+// Cerrar y recargar pasan por lo mismo: vaciar lo pendiente y, si no se puede confirmar, preguntar.
+const guards = new WeakMap();
+
+async function confirmedSaved(win) {
+  const flushed = await askRendererToFlush(win);
+  const drained = await waitQueue();
+  if (flushed && drained) return true;
+  if (win.isDestroyed()) return false;
+  const answer = await dialog.showMessageBox(win, {
+    type: 'warning',
+    buttons: ['Volver a la aplicación', 'Continuar igualmente'],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'Cambios sin guardar',
+    message: 'No se ha podido confirmar que los últimos cambios estén guardados.',
+    detail: 'Si continúas ahora, puedes perder lo último que has escrito.',
+  });
+  return answer.response === 1;
+}
+
+function guardWindow(win) {
   let approved = false;
   let busy = false;
 
-  win.on('close', (event) => {
-    if (approved) return;
-    event.preventDefault();
-    if (busy) return;
+  // Ejecuta `action` solo si lo pendiente está a salvo o el usuario lo acepta.
+  const guarded = (action) => {
+    if (busy || win.isDestroyed()) return;
     busy = true;
-
-    (async () => {
-      const flushed = await askRendererToFlush(win);
-      const drained = await waitQueue();
-      let close = flushed && drained;
-      if (!close && !win.isDestroyed()) {
-        const answer = await dialog.showMessageBox(win, {
-          type: 'warning',
-          buttons: ['Volver a la aplicación', 'Cerrar igualmente'],
-          defaultId: 0,
-          cancelId: 0,
-          title: 'Cambios sin guardar',
-          message: 'No se ha podido confirmar que los últimos cambios estén guardados.',
-          detail: 'Si cierras ahora, puedes perder lo último que has escrito.',
-        });
-        close = answer.response === 1;
-      }
-      if (close && !win.isDestroyed()) {
-        approved = true;
-        win.close();
-      }
-    })()
-      .catch(() => {
-        // Ante un fallo inesperado del propio cierre, no dejar la ventana atrapada.
-        approved = true;
-        if (!win.isDestroyed()) win.close();
+    confirmedSaved(win)
+      .catch(() => true) // un fallo del propio guardián no debe dejar la ventana atrapada
+      .then((go) => {
+        if (go && !win.isDestroyed()) action();
       })
       .finally(() => {
         busy = false;
       });
+  };
+
+  win.on('close', (event) => {
+    if (approved) return;
+    event.preventDefault();
+    guarded(() => {
+      approved = true;
+      win.close();
+    });
+  });
+
+  guards.set(win, {
+    reload: () => guarded(() => win.webContents.reload()),
+  });
+
+  // F5 y Ctrl+Mayús+R también recargan: que no se salten el guardián.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = input.key.toLowerCase();
+    if (key === 'f5' || ((input.control || input.meta) && input.shift && key === 'r')) {
+      event.preventDefault();
+      guards.get(win)?.reload();
+    }
   });
 }
+
+const reloadWindow = () => mainWindow && !mainWindow.isDestroyed() && guards.get(mainWindow)?.reload();
 
 function buildMenu() {
   Menu.setApplicationMenu(
@@ -360,7 +384,7 @@ function buildMenu() {
       {
         label: 'Ver',
         submenu: [
-          { role: 'reload', label: 'Recargar' },
+          { label: 'Recargar', accelerator: 'CmdOrCtrl+R', click: reloadWindow },
           { role: 'toggleDevTools', label: 'Herramientas de desarrollo' },
           { type: 'separator' },
           { role: 'resetZoom', label: 'Zoom normal' },
