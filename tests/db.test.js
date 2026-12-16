@@ -436,7 +436,9 @@ test('data.json ausente con copias: se avisa de la más reciente y se aparta la 
     await fs.rm(sb.dirs.dataFile);
     const m = db.createManager({ userDir: sb.userDir, now });
     const loaded = await m.load();
-    assert.equal(path.basename(loaded.missingWithBackup), 'data-2026-03-01-ultima.json');
+    assert.equal(loaded.notice.kind, 'missing');
+    assert.match(path.basename(loaded.notice.backup), /^rescate-/); // hoy hay "ultima": se aparta ya
+    assert.equal((await readJson(loaded.notice.backup)).trades.length, 4);
     await m.save(sample(0));
     const [name] = await rescues(sb.dirs.backupDir);
     assert.equal((await readJson(path.join(sb.dirs.backupDir, name))).trades.length, 4);
@@ -444,7 +446,7 @@ test('data.json ausente con copias: se avisa de la más reciente y se aparta la 
     // Instalación nueva (sin copias): no hay aviso.
     const fresh = await sandbox();
     try {
-      assert.equal((await db.createManager({ userDir: fresh.userDir }).load()).missingWithBackup, undefined);
+      assert.equal((await db.createManager({ userDir: fresh.userDir }).load()).notice, undefined);
     } finally {
       await cleanup(fresh);
     }
@@ -485,10 +487,10 @@ test('si no se puede apartar la copia del día, no se pisa y se avisa', async ()
     const now = at(2026, 3, 1);
     await db.createManager({ userDir: sb.userDir, now }).save(sample(5));
     await fs.writeFile(sb.dirs.dataFile, '{ roto');
-    const m = db.createManager({ userDir: sb.userDir, now });
-    await m.load();
     // Un directorio donde iría el temporal del rescate hace fallar la copia.
     await fs.mkdir(path.join(sb.dirs.backupDir, 'rescate-2026-03-01-12-00-00.json.tmp'));
+    const m = db.createManager({ userDir: sb.userDir, now });
+    await m.load();
     const { warnings } = await m.save(sample(0));
     assert.ok(warnings.some((w) => /rescate|apartar/i.test(w)));
     assert.equal((await readJson(path.join(sb.dirs.backupDir, 'data-2026-03-01-ultima.json'))).trades.length, 5);
@@ -509,9 +511,15 @@ test('Copiar ahora valida el contenido antes de copiar', async () => {
     const good = await read(copy);
     await fs.writeFile(sb.dirs.dataFile, '{ roto');
     await assert.rejects(m.copyNow(), /no es válido|dañado/);
-    await fs.writeFile(sb.dirs.dataFile, '{"accounts":[]}');
+    await fs.writeFile(sb.dirs.dataFile, '[1,2]');
     await assert.rejects(m.copyNow(), /no es válido|dañado/);
-    assert.equal(await read(copy), good);
+    await fs.writeFile(sb.dirs.dataFile, '{"accounts":"x"}');
+    await assert.rejects(m.copyNow(), /no es válido|dañado/);
+    // Un data.json antiguo al que le faltan listas no está dañado.
+    assert.equal(await read(copy), good); // lo rechazado no ha tocado la copia
+    await fs.writeFile(sb.dirs.dataFile, '{"accounts":[],"trades":[{"id":"t"}]}');
+    await m.copyNow();
+    assert.equal((await readJson(copy)).trades.length, 1);
   } finally {
     await cleanup(sb);
   }
@@ -693,6 +701,175 @@ test('importar: solo se copian las capturas que cita el JSON', async () => {
     await m.applyImport(prepared, sample(0));
     assert.deepEqual((await fs.readdir(sb.dirs.mediaDir)).sort(), ['citada.png', 'en-diario.png']);
   } finally {
+    await cleanup(sb);
+  }
+});
+
+/* --------------------- Aviso de recuperación estable --------------------- */
+
+test('el aviso señala un rescate estable, también tras reabrir varias veces y tras guardar', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    await db.createManager({ userDir: sb.userDir, now }).save(sample(5));
+    await fs.writeFile(sb.dirs.dataFile, '{ roto');
+
+    const first = (await db.createManager({ userDir: sb.userDir, now }).load()).notice;
+    const second = (await db.createManager({ userDir: sb.userDir, now }).load()).notice;
+    const m = db.createManager({ userDir: sb.userDir, now });
+    const third = (await m.load()).notice;
+    assert.equal(first.kind, 'corrupt');
+    assert.match(path.basename(first.backup), /^rescate-/);
+    assert.equal((await readJson(first.backup)).trades.length, 5);
+    assert.deepEqual([second.backup, third.backup], [first.backup, first.backup]);
+    assert.equal((await rescues(sb.dirs.backupDir)).length, 1); // reabrir no crea rescates repetidos
+    assert.equal((await fs.readdir(sb.dirs.backupDir)).filter((n) => n.startsWith('corrupto-')).length, 1);
+
+    await m.save(sample(0));
+    // La copia de hoy ya está casi vacía, pero el aviso sigue apuntando a lo bueno.
+    const after = (await db.createManager({ userDir: sb.userDir, now }).load()).notice;
+    assert.equal(after.backup, first.backup);
+    assert.equal((await readJson(after.backup)).trades.length, 5);
+    assert.equal((await rescues(sb.dirs.backupDir)).length, 1);
+
+    // Descartado, desaparece.
+    await m.dismissNotice();
+    assert.equal((await db.createManager({ userDir: sb.userDir, now }).load()).notice, undefined);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('sin copia de hoy, el aviso señala la copia válida más reciente (salta las rotas)', async () => {
+  const sb = await sandbox();
+  try {
+    await fs.mkdir(sb.dirs.backupDir, { recursive: true });
+    const put = (name, content) => fs.writeFile(path.join(sb.dirs.backupDir, name), content);
+    await put('data-2026-02-27-ultima.json', JSON.stringify(sample(2)));
+    await put('data-2026-02-28-ultima.json', JSON.stringify(sample(3)));
+    await put('data-2026-02-28.json', JSON.stringify(sample(1)));
+    await put('data-2026-03-01.json', '{ rota'); // la más reciente está rota
+    await fs.writeFile(sb.dirs.dataFile, 'basura');
+    const loaded = await db.createManager({ userDir: sb.userDir, now: at(2026, 3, 2) }).load();
+    assert.equal(path.basename(loaded.notice.backup), 'data-2026-02-28-ultima.json');
+    assert.equal((await rescues(sb.dirs.backupDir)).length, 0); // nada que apartar: hoy no hay "ultima"
+
+    await fs.rm(sb.dirs.dataFile);
+    const missing = await db.createManager({ userDir: sb.userDir, now: at(2026, 3, 2) }).load();
+    assert.equal(missing.notice.kind, 'missing');
+    assert.equal(path.basename(missing.notice.backup), 'data-2026-02-28-ultima.json');
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('importar quita el aviso', async () => {
+  const sb = await sandbox();
+  try {
+    const now = at(2026, 3, 1);
+    await db.createManager({ userDir: sb.userDir, now }).save(sample(2));
+    await fs.rm(sb.dirs.dataFile);
+    const m = db.createManager({ userDir: sb.userDir, now });
+    assert.ok((await m.load()).notice);
+    const file = path.join(sb.cloud, 'c.json');
+    await fs.writeFile(file, JSON.stringify(sample(1)));
+    await m.applyImport(await db.readImportFile(file), sample(0));
+    await m.save(sample(1)); // la interfaz guarda lo importado
+    assert.equal((await db.createManager({ userDir: sb.userDir, now }).load()).notice, undefined);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+/* ------------------------------ Detalles ------------------------------- */
+
+test('config.json arreglado: setExternal y clearExternal lo releen', async () => {
+  const sb = await sandbox();
+  try {
+    await fs.writeFile(sb.dirs.configFile, '{ roto');
+    const m = db.createManager({ userDir: sb.userDir, now: at(2026, 3, 1) });
+    await m.save(sample(1));
+    assert.ok((await m.getExternal()).configError);
+    await fs.writeFile(sb.dirs.configFile, '{}'); // el usuario lo arregla
+    const status = await m.setExternal(sb.cloud);
+    assert.equal(status.configError, null);
+    assert.equal(status.folder, sb.cloud);
+    await fs.writeFile(sb.dirs.configFile, '{ otra vez roto');
+    await assert.rejects(m.clearExternal(), /config\.json/);
+    await fs.writeFile(sb.dirs.configFile, JSON.stringify({ externalFolder: sb.cloud }));
+    assert.equal((await m.clearExternal()).folder, null);
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('una captura de solo lectura se copia (y no quedan .tmp)', async () => {
+  const sb = await sandbox();
+  const file = path.join(sb.root, 'origen', 'a.png');
+  try {
+    await fs.mkdir(path.dirname(file));
+    await fs.writeFile(file, 'AAAA');
+    await fs.chmod(file, 0o444);
+    const r = await db.syncMedia(path.dirname(file), path.join(sb.root, 'destino'));
+    assert.deepEqual(r.errors, []);
+    assert.equal(await read(path.join(sb.root, 'destino', 'a.png')), 'AAAA');
+    assert.deepEqual((await fs.readdir(path.join(sb.root, 'destino'))).filter((n) => n.endsWith('.tmp')), []);
+  } finally {
+    await fs.chmod(file, 0o666).catch(() => {});
+    await cleanup(sb);
+  }
+});
+
+test('"última copia correcta" es la fecha del contenido copiado', async () => {
+  const sb = await sandbox();
+  try {
+    let clock = new Date(2026, 2, 1, 12, 0, 0);
+    const m = db.createManager({ userDir: sb.userDir, now: () => clock });
+    await m.save(sample(1));
+    await m.setExternal(sb.cloud);
+    await m.settle();
+    await m.save(sample(2)); // contenido de las 12:00...
+    clock = new Date(2026, 2, 1, 18, 0, 0); // ...y la copia termina "más tarde"
+    await m.settle();
+    assert.equal((await m.getExternal()).lastOk, new Date(2026, 2, 1, 12, 0, 0).toISOString());
+  } finally {
+    await cleanup(sb);
+  }
+});
+
+test('una pasada externa abandonada por tiempo no escribe encima de una más nueva', async () => {
+  const sb = await sandbox();
+  const realOpen = fs.open;
+  try {
+    const statuses = [];
+    const m = db.createManager({
+      userDir: sb.userDir,
+      now: at(2026, 3, 1),
+      externalTimeoutMs: 40,
+      onExternalStatus: (s) => statuses.push(s),
+    });
+    await m.save(sample(1));
+    await m.setExternal(sb.cloud);
+    await m.settle();
+    let slow = true;
+    fs.open = async (p, ...rest) => {
+      if (slow && String(p).includes('nube') && String(p).includes('ultima')) {
+        slow = false;
+        await new Promise((r) => setTimeout(r, 250)); // esta pasada se queda colgada
+      }
+      return realOpen(p, ...rest);
+    };
+    await m.save(sample(2)); // pasada 1: se da por perdida
+    await new Promise((r) => setTimeout(r, 80));
+    await m.save(sample(3)); // pasada 2
+    await m.settle();
+    await new Promise((r) => setTimeout(r, 350)); // la pasada 1 despierta
+    const ultima = path.join(sb.cloud, db.EXTERNAL_SUBDIR, 'data-2026-03-01-ultima.json');
+    assert.equal((await readJson(ultima)).trades.length, 3);
+    assert.ok(statuses.some((s) => /tarda demasiado/.test(s.error || '')));
+    assert.deepEqual((await fs.readdir(path.join(sb.cloud, db.EXTERNAL_SUBDIR))).filter((n) => n.endsWith('.tmp')), []);
+  } finally {
+    fs.open = realOpen;
     await cleanup(sb);
   }
 });

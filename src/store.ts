@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import type { Account, Backtest, Database, ExternalStatus, Journal, Strategy, Trade } from './types';
+import type { Account, Backtest, Database, ExternalStatus, Journal, RecoveryNotice, Strategy, Trade } from './types';
 import { storage } from './lib/storage';
 import { createSaver, type Saver } from './lib/saver';
 import { nowIso, uid } from './lib/id';
@@ -62,10 +62,8 @@ interface State {
   backupWarning: string | null;
   /** La lectura inicial falló: no se muestra nada ni se guarda. */
   loadError: string | null;
-  /** Ruta del data.json corrupto que se apartó al arrancar. */
-  recoveredFrom: string | null;
-  /** No había data.json pero sí copias: la más reciente. */
-  missingBackup: string | null;
+  /** data.json dañado o ausente al arrancar, y qué copia importar. */
+  notice: RecoveryNotice | null;
   /** Aviso de la copia local de capturas. */
   mediaWarning: string | null;
   external: ExternalStatus | null;
@@ -131,8 +129,7 @@ export const useStore = create<State>((set, get) => {
     saveError: null,
     backupWarning: null,
     loadError: null,
-    recoveredFrom: null,
-    missingBackup: null,
+    notice: null,
     mediaWarning: null,
     external: null,
     view: { name: 'dashboard' },
@@ -157,8 +154,7 @@ export const useStore = create<State>((set, get) => {
         db,
         ready: true,
         loadError: null,
-        recoveredFrom: loaded.recoveredFrom ?? null,
-        missingBackup: loaded.missingWithBackup ?? null,
+        notice: loaded.notice ?? null,
         activeAccountId: stillExists ? saved : null,
       });
     },
@@ -168,7 +164,8 @@ export const useStore = create<State>((set, get) => {
     },
 
     dismissRecovered() {
-      set({ recoveredFrom: null, missingBackup: null });
+      set({ notice: null });
+      void storage.dismissNotice();
     },
 
     setMediaWarning(mediaWarning) {
