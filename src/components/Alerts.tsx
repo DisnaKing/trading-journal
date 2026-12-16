@@ -4,10 +4,9 @@ import { useStore } from '../store';
 /** Avisos que no desaparecen solos: hasta que se arregla lo que dicen o se descartan. */
 export function Alerts() {
   const saveError = useStore((s) => s.saveError);
-  const recoveredFrom = useStore((s) => s.recoveredFrom);
+  const notice = useStore((s) => s.notice);
   const external = useStore((s) => s.external);
   const backupWarning = useStore((s) => s.backupWarning);
-  const missingBackup = useStore((s) => s.missingBackup);
   const mediaWarning = useStore((s) => s.mediaWarning);
   const retrySave = useStore((s) => s.retrySave);
   const dismissRecovered = useStore((s) => s.dismissRecovered);
@@ -15,7 +14,7 @@ export function Alerts() {
 
   const externalError = external?.configError ?? (external?.folder ? external.error : null);
   const copyWarning = backupWarning ?? mediaWarning;
-  if (!saveError && !recoveredFrom && !missingBackup && !externalError && !copyWarning) return null;
+  if (!saveError && !notice && !externalError && !copyWarning) return null;
 
   return (
     <div className="alerts" role="alert">
@@ -32,31 +31,28 @@ export function Alerts() {
         </div>
       )}
 
-      {recoveredFrom && (
+      {notice && (
         <div className="alert">
           <AlertTriangle size={16} />
           <div className="alert-text">
-            <strong>El fichero de datos estaba dañado y la aplicación ha arrancado vacía.</strong>
+            <strong>
+              {notice.kind === 'corrupt'
+                ? 'El fichero de datos estaba dañado y la aplicación ha arrancado vacía.'
+                : 'No se ha encontrado el fichero de datos y la aplicación ha arrancado vacía.'}
+            </strong>
             <span>
-              Se ha apartado en <code>{recoveredFrom}</code>. Puedes importar la última copia desde Ajustes.
-            </span>
-          </div>
-          <button className="btn" onClick={() => go({ name: 'settings' })}>
-            Ir a Ajustes
-          </button>
-          <button className="btn btn-ghost" onClick={dismissRecovered}>
-            Entendido
-          </button>
-        </div>
-      )}
-
-      {missingBackup && (
-        <div className="alert">
-          <AlertTriangle size={16} />
-          <div className="alert-text">
-            <strong>No se ha encontrado data.json y la aplicación ha arrancado vacía.</strong>
-            <span>
-              La copia más reciente es <code>{missingBackup}</code>. Puedes importarla desde Ajustes.
+              {notice.damagedFile && (
+                <>
+                  El dañado se ha apartado en <code>{notice.damagedFile}</code>.{' '}
+                </>
+              )}
+              {notice.backup ? (
+                <>
+                  La copia buena más reciente es <code>{notice.backup}</code>: impórtala desde Ajustes.
+                </>
+              ) : (
+                'No se ha encontrado ninguna copia válida en la carpeta backups.'
+              )}
             </span>
           </div>
           <button className="btn" onClick={() => go({ name: 'settings' })}>

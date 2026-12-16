@@ -216,9 +216,17 @@ export interface AppInfo {
 /** Los fallos esperados vuelven como texto en español, no como excepción. */
 export type Failure = { ok: false; error: string };
 
+/** Aviso de arranque: datos dañados o ausentes. `backup` es la copia buena que conviene importar (estable). */
+export interface RecoveryNotice {
+  kind: 'corrupt' | 'missing';
+  /** El data.json dañado, apartado en backups/. */
+  damagedFile: string | null;
+  backup: string | null;
+}
+
 /** Si la lectura falla (o el fichero estaba corrupto) la interfaz lo tiene que enseñar. */
 export type LoadResult =
-  | { ok: true; db: Database; recoveredFrom?: string; missingWithBackup?: string }
+  | { ok: true; db: Database; notice?: RecoveryNotice }
   | Failure;
 
 export type SaveResult = { ok: true; warnings: string[] } | Failure;
@@ -263,6 +271,8 @@ export interface ElectronApi {
   onBackupWarning(callback: (message: string | null) => void): () => void;
   /** Al cerrar la ventana, el proceso principal pide vaciar lo pendiente; devuelve si quedó todo guardado. */
   onFlushRequest(handler: () => Promise<boolean>): () => void;
+  /** Descarta el aviso de recuperación (ya no se enseña al reabrir). */
+  dismissNotice(): Promise<void>;
   appInfo(): Promise<AppInfo>;
   openDataDir(): Promise<void>;
   confirm(opts: ConfirmOptions): Promise<boolean>;

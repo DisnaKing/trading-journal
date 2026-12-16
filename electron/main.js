@@ -176,6 +176,7 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('notice:dismiss', () => getManager().dismissNotice());
   ipcMain.handle('external:get', () => getManager().getExternal());
   ipcMain.handle('external:choose', async () => {
     try {
@@ -293,21 +294,22 @@ function askRendererToFlush(win) {
   });
 }
 
-function waitQueue() {
+function waitQueue(external = true) {
   let timer;
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => resolve(false), QUEUE_TIMEOUT_MS);
   });
-  return Promise.race([getManager().idle().then(() => true), timeout]).finally(() => clearTimeout(timer));
+  return Promise.race([getManager().idle({ external }).then(() => true), timeout]).finally(() => clearTimeout(timer));
 }
 
 // Cerrar y recargar pasan por lo mismo: vaciar lo pendiente y, si no se puede confirmar, preguntar.
 const guards = new WeakMap();
 
 async function confirmedSaved(win) {
-  const flushed = await askRendererToFlush(win);
-  const drained = await waitQueue();
-  if (flushed && drained) return true;
+  let saved = (await askRendererToFlush(win)) && (await waitQueue());
+  // Mientras se esperaba a la copia externa se ha podido teclear algo: segundo vaciado, ya sin esa espera.
+  if (saved) saved = (await askRendererToFlush(win)) && (await waitQueue(false));
+  if (saved) return true;
   if (win.isDestroyed()) return false;
   const answer = await dialog.showMessageBox(win, {
     type: 'warning',

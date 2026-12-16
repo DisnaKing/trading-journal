@@ -48,8 +48,9 @@ export function createSaver<T>(options: SaverOptions<T>): Saver<T> {
   let seq = 0; // número del último estado programado
   let latestSeq = 0;
   let sentSeq = 0; // número del último estado enviado
-  let inFlight: Promise<boolean> | null = null;
-  const attempts = new Set<Promise<boolean>>();
+  let failures = 0; // cuántos fallos "vigentes" ha habido (para que flush no dé vueltas sin fin)
+  let lastFailed = false;
+  const attempts = new Set<Promise<void>>();
   let timer: unknown = null;
   let state: SaverState = { error: null, savedAt: null, warnings: [] };
 
@@ -67,40 +68,9 @@ export function createSaver<T>(options: SaverOptions<T>): Saver<T> {
     clear();
     timer = setTimer(() => {
       timer = null;
-      void run();
+      pump();
     }, ms);
   };
-
-  /** Envía un estado. Si falla y sigue siendo el más nuevo, vuelve a quedar pendiente. */
-  function attempt(snapshot: T, n: number): Promise<boolean> {
-    sentSeq = n;
-    const p = (async () => {
-      let outcome: SaveOutcome;
-      try {
-        outcome = await options.save(snapshot);
-      } catch (err) {
-        outcome = { ok: false, error: err instanceof Error ? err.message : String(err) };
-      }
-      if (outcome.ok) {
-        emit({ error: null, savedAt: now(), warnings: outcome.warnings ?? [] });
-        return true;
-      }
-      // Un fallo de un estado ya superado no cuenta: lo que vale es lo más nuevo.
-      if (n === sentSeq && !hasLatest) {
-        latest = snapshot;
-        latestSeq = n;
-        hasLatest = true;
-        emit({ error: outcome.error });
-        arm(retryMs);
-      } else if (n >= latestSeq && n === sentSeq) {
-        emit({ error: outcome.error });
-      }
-      return false;
-    })();
-    attempts.add(p);
-    void p.finally(() => attempts.delete(p));
-    return p;
-  }
 
   function take(): { value: T; n: number } {
     const value = latest as T;
@@ -109,21 +79,58 @@ export function createSaver<T>(options: SaverOptions<T>): Saver<T> {
     return { value, n: latestSeq };
   }
 
-  function run(): Promise<boolean> {
-    // Si llega algo nuevo justo cuando termina el guardado en curso, se encadena otro.
-    if (inFlight) return inFlight.then((ok) => (ok && hasLatest ? run() : ok));
-    const current: Promise<boolean> = (async () => {
-      while (hasLatest) {
-        const { value, n } = take();
-        if (!(await attempt(value, n))) return false;
+  /** Envía lo pendiente si no hay ya un envío en curso. */
+  function pump() {
+    if (attempts.size > 0 || !hasLatest) return;
+    const { value, n } = take();
+    attempt(value, n);
+  }
+
+  /**
+   * Regla: si queda algo sin guardar, hay un envío en curso o un temporizador armado.
+   * Se revisa cada vez que acaba un envío.
+   */
+  function afterAttempt() {
+    if (attempts.size > 0 || !hasLatest || timer !== null) return;
+    if (lastFailed) arm(retryMs);
+    else pump();
+  }
+
+  /** Envía un estado. Si falla y sigue siendo el último enviado, vuelve a quedar pendiente. */
+  function attempt(snapshot: T, n: number) {
+    sentSeq = n;
+    const p: Promise<void> = (async () => {
+      let outcome: SaveOutcome;
+      try {
+        outcome = await options.save(snapshot);
+      } catch (err) {
+        outcome = { ok: false, error: err instanceof Error ? err.message : String(err) };
       }
-      return true;
+      // Lo que cuenta es el envío más nuevo: el resultado de uno ya superado se ignora.
+      const current = n === sentSeq;
+      if (outcome.ok) {
+        if (current) {
+          lastFailed = false;
+          emit({ error: hasLatest ? state.error : null, savedAt: now(), warnings: outcome.warnings ?? [] });
+        } else {
+          emit({ savedAt: now() });
+        }
+      } else if (current) {
+        if (!hasLatest) {
+          latest = snapshot;
+          latestSeq = n;
+          hasLatest = true;
+        }
+        lastFailed = true;
+        failures++;
+        emit({ error: outcome.error });
+      }
     })();
-    inFlight = current;
-    void current.finally(() => {
-      if (inFlight === current) inFlight = null;
+    attempts.add(p);
+    void p.finally(() => {
+      attempts.delete(p);
+      afterAttempt();
     });
-    return current;
   }
 
   return {
@@ -135,16 +142,24 @@ export function createSaver<T>(options: SaverOptions<T>): Saver<T> {
     },
     async flush() {
       clear();
-      await run();
-      await Promise.all([...attempts]);
-      return !hasLatest && state.error === null;
+      for (;;) {
+        const before = failures;
+        if (attempts.size > 0) await Promise.all([...attempts]);
+        else if (hasLatest) {
+          const { value, n } = take();
+          attempt(value, n);
+        } else break;
+        if (failures !== before) break; // falló: se queda pendiente y el temporizador reintenta
+      }
+      if (hasLatest && attempts.size === 0 && timer === null) arm(retryMs);
+      return !hasLatest && attempts.size === 0 && state.error === null;
     },
     sendNow() {
       if (!hasLatest) return;
       clear();
       const { value, n } = take();
-      void attempt(value, n);
+      attempt(value, n);
     },
-    hasPending: () => hasLatest || inFlight !== null || attempts.size > 0,
+    hasPending: () => hasLatest || attempts.size > 0,
   };
 }

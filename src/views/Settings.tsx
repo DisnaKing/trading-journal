@@ -8,6 +8,7 @@ import type { AppInfo } from '../types';
 export function Settings({ onToast }: { onToast: (message: string) => void }) {
   const db = useStore((s) => s.db);
   const replaceDb = useStore((s) => s.replaceDb);
+  const dismissRecovered = useStore((s) => s.dismissRecovered);
   const external = useStore((s) => s.external);
   const setExternal = useStore((s) => s.setExternal);
   const [externalBusy, setExternalBusy] = useState(false);
@@ -142,6 +143,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
               if (!res.ok) return onToast(res.error);
               if (res.canceled) return;
               replaceDb(res.db);
+              dismissRecovered(); // ya se ha importado: el aviso de datos dañados sobra
               onToast(res.warnings.length ? res.warnings[0] : 'Datos importados');
             }}
           >
