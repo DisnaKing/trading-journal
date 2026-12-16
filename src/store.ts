@@ -28,6 +28,11 @@ function scheduleSave(db: Database) {
   if (!savingBlocked) saver?.schedule(db);
 }
 
+/** Envía ya lo pendiente, sin esperar (beforeunload): la cola del proceso principal mantiene el orden. */
+export function sendPendingNow() {
+  saver?.sendNow();
+}
+
 /** Guarda ya lo pendiente (al cerrar o recargar). Devuelve true si no queda nada sin guardar. */
 export function flushSave(): Promise<boolean> {
   return saver ? saver.flush() : Promise.resolve(true);
@@ -59,6 +64,10 @@ interface State {
   loadError: string | null;
   /** Ruta del data.json corrupto que se apartó al arrancar. */
   recoveredFrom: string | null;
+  /** No había data.json pero sí copias: la más reciente. */
+  missingBackup: string | null;
+  /** Aviso de la copia local de capturas. */
+  mediaWarning: string | null;
   external: ExternalStatus | null;
   view: View;
   /** null = todas las cuentas juntas. */
@@ -67,6 +76,7 @@ interface State {
   init(): Promise<void>;
   retrySave(): Promise<void>;
   dismissRecovered(): void;
+  setMediaWarning(message: string | null): void;
   setExternal(status: ExternalStatus): void;
   go(view: View): void;
   setActiveAccount(id: string | null): void;
@@ -122,6 +132,8 @@ export const useStore = create<State>((set, get) => {
     backupWarning: null,
     loadError: null,
     recoveredFrom: null,
+    missingBackup: null,
+    mediaWarning: null,
     external: null,
     view: { name: 'dashboard' },
     activeAccountId: null,
@@ -136,6 +148,7 @@ export const useStore = create<State>((set, get) => {
       savingBlocked = false;
       void storage.getExternal().then((external) => set({ external }));
       storage.onBackupStatus((external) => set({ external }));
+      storage.onBackupWarning((mediaWarning) => set({ mediaWarning }));
       const db: Database = { ...EMPTY_DB, ...loaded.db };
       // La cuenta activa guardada puede haberse borrado entre sesiones.
       const saved = db.settings?.activeAccountId ?? null;
@@ -145,6 +158,7 @@ export const useStore = create<State>((set, get) => {
         ready: true,
         loadError: null,
         recoveredFrom: loaded.recoveredFrom ?? null,
+        missingBackup: loaded.missingWithBackup ?? null,
         activeAccountId: stillExists ? saved : null,
       });
     },
@@ -154,7 +168,11 @@ export const useStore = create<State>((set, get) => {
     },
 
     dismissRecovered() {
-      set({ recoveredFrom: null });
+      set({ recoveredFrom: null, missingBackup: null });
+    },
+
+    setMediaWarning(mediaWarning) {
+      set({ mediaWarning });
     },
 
     setExternal(external) {
