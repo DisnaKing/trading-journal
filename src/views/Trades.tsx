@@ -198,7 +198,7 @@ export function Trades({
                 </div>
                 <div className="stat">
                   <span className="stat-label">Acierto</span>
-                  <span className="stat-value sm">{metrics.total ? `${metrics.winRate.toFixed(1)} %` : '—'}</span>
+                  <span className="stat-value sm">{metrics.total ? `${metrics.winRate.toFixed(1).replace('.', ',')} %` : '—'}</span>
                   <span className="stat-foot faint">
                     {metrics.wins}G / {metrics.losses}P
                   </span>
