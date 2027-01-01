@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { planRelease, versionFromTag, tagFromRef } from './release-plan.mjs';
-import { assessPublishedRelease } from './release-assets.mjs';
+import { assessPublishedRelease, missingAssets, releasesForTag } from './release-assets.mjs';
 
 const OWNER = 'DisnaKing';
 const REPO = 'trading-journal';
@@ -54,16 +54,19 @@ function token() {
   return (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '').trim();
 }
 
-async function github(pathname, { allow404 = false } = {}) {
+async function github(pathname, { allow404 = false, method = 'GET', body } = {}) {
   const auth = token();
   if (!auth) fail(TOKEN_HELP);
   const response = await fetch(`https://api.github.com${pathname}`, {
+    method,
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${auth}`,
       'User-Agent': 'trading-journal-release',
       'X-GitHub-Api-Version': '2022-11-28',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
+    body: body ? JSON.stringify(body) : undefined,
   });
   if (allow404 && response.status === 404) return null;
   if (response.status === 401 || response.status === 403) {
@@ -75,6 +78,7 @@ async function github(pathname, { allow404 = false } = {}) {
   if (!response.ok) {
     fail(`GitHub respondió HTTP ${response.status} al consultar ${pathname}.`);
   }
+  if (response.status === 204) return null;
   return response.json();
 }
 
@@ -94,7 +98,13 @@ async function requirePublicRepo() {
 }
 
 async function listReleases() {
-  return github(`/repos/${OWNER}/${REPO}/releases?per_page=100`);
+  const all = [];
+  for (let page = 1; page <= 20; page++) {
+    const batch = await github(`/repos/${OWNER}/${REPO}/releases?per_page=100&page=${page}`);
+    all.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return all;
 }
 
 async function releaseExists(version) {
@@ -113,33 +123,46 @@ async function ensureRelease() {
     console.log(assessment.reason);
     return;
   }
-  const existing = (await listReleases()).filter((release) => release.tag_name === `v${version}`);
-  if (existing.length === 1) {
-    console.log(`La release v${version} ya existe (id ${existing[0].id}); se reutiliza.`);
+  if (assessment.existingId) {
+    console.log(`La release v${version} ya existe (id ${assessment.existingId}); se reutiliza.`);
     return;
   }
-  const auth = token();
-  const response = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases`, {
+  const created = await github(`/repos/${OWNER}/${REPO}/releases`, {
     method: 'POST',
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${auth}`,
-      'User-Agent': 'trading-journal-release',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+    body: {
       tag_name: `v${version}`,
       name: version,
-      draft: false,
+      draft: true,
       prerelease: false,
-    }),
+    },
   });
-  if (!response.ok) {
-    fail(`No se ha podido crear la release v${version} (HTTP ${response.status}).`);
+  console.log(`Borrador de release v${version} creado una sola vez (id ${created.id}).`);
+}
+
+async function publishRelease() {
+  const version = process.env.RELEASE_VERSION || readPackageVersion(readFileSync('package.json', 'utf8'));
+  const matches = releasesForTag(await listReleases(), version);
+  if (matches.length !== 1) {
+    fail(
+      matches.length === 0
+        ? `No hay release v${version} que publicar.`
+        : `Hay ${matches.length} releases con la etiqueta v${version}; no se publica ninguna.`
+    );
   }
-  const created = await response.json();
-  console.log(`Release v${version} creada una sola vez (id ${created.id}).`);
+  const release = matches[0];
+  const missing = missingAssets(release, version);
+  if (missing.length) {
+    fail(`La release v${version} está incompleta: faltan ${missing.join(', ')}.`);
+  }
+  if (!release.draft) {
+    console.log(`La release v${version} ya estaba publicada.`);
+    return;
+  }
+  await github(`/repos/${OWNER}/${REPO}/releases/${release.id}`, {
+    method: 'PATCH',
+    body: { draft: false },
+  });
+  console.log(`Release v${version} publicada cuando ya tenía los tres ficheros.`);
 }
 
 async function verifyPublishedRelease() {
@@ -214,6 +237,7 @@ const commands = {
   'skip-if-published': skipIfPublished,
   'create-tag': createTag,
   'ensure-release': ensureRelease,
+  'publish-release': publishRelease,
   'verify-release': verifyPublishedRelease,
 };
 if (!commands[command]) fail(`Orden desconocida: ${command}`);
