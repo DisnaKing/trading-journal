@@ -117,22 +117,19 @@ export function lotSizeOf(instrument: Instrument | null): number {
 
 /**
  * Pasa una cantidad del CSV a la unidad del catálogo (lotes o contratos).
- * TradingView Paper Trading exporta forex en unidades (4444, 101692).
- * `auto`: si es forex/metal y la cantidad es ≥ 10, se interpreta como unidades.
+ * `catalog`: la cantidad ya está en lotes o contratos; no se mira la magnitud.
+ * `units`: forex/metal vienen en unidades (TradingView Paper: 4444, 101692).
  */
 export function toCatalogQuantity(
   instrument: Instrument | null,
   rawQuantity: number,
-  mode: 'auto' | 'units' | 'catalog' = 'auto'
+  mode: 'units' | 'catalog' = 'catalog'
 ): number {
   if (!Number.isFinite(rawQuantity)) return rawQuantity;
   if (!instrument || instrument.kind === 'future' || instrument.kind === 'other') return rawQuantity;
+  if (mode !== 'units') return rawQuantity;
   const lot = lotSizeOf(instrument);
-  if (mode === 'catalog') return rawQuantity;
-  if (mode === 'units' || (mode === 'auto' && rawQuantity >= 10 && lot > 1)) {
-    return rawQuantity / lot;
-  }
-  return rawQuantity;
+  return lot > 1 ? rawQuantity / lot : rawQuantity;
 }
 
 /** Símbolo de catálogo: FX_IDC:EURUSD y OANDA:EURUSD → EURUSD. */
