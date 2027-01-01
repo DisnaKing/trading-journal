@@ -64,16 +64,19 @@ export function Instruments() {
       ) : (
         <div className="table-wrap">
           <table className="table">
+            <caption className="sr-only">Catálogo de instrumentos</caption>
             <thead>
               <tr>
-                <th>Símbolo</th>
-                <th>Nombre</th>
-                <th>Tipo</th>
-                <th className="right">Tick</th>
-                <th className="right">Valor por punto</th>
-                <th>Cantidad</th>
-                <th>Cálculo</th>
-                <th />
+                <th scope="col">Símbolo</th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Tipo</th>
+                <th scope="col" className="right">Tick</th>
+                <th scope="col" className="right">Valor por punto</th>
+                <th scope="col">Cantidad</th>
+                <th scope="col">Cálculo</th>
+                <th scope="col">
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>

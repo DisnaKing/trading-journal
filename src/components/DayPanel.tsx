@@ -21,10 +21,10 @@ export function DayPanel({
   return (
     <div className="card">
       <div className="card-head">
-        <h3>
+        <h2>
           <Activity size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
           Jornada de hoy
-        </h3>
+        </h2>
         <span className="card-sub spacer">{account ? account.name : 'Todas las cuentas'}</span>
       </div>
 

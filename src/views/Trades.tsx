@@ -243,18 +243,19 @@ export function Trades({
           {missedStats.length > 0 && (
             <div className="card">
               <div className="card-head">
-                <h3>Por estrategia</h3>
+                <h2>Por estrategia</h2>
               </div>
               <div className="table-wrap">
                 <table className="table">
+                  <caption className="sr-only">Setups no tomados por estrategia</caption>
                   <thead>
                     <tr>
-                      <th>Estrategia</th>
-                      <th className="right">Vistos</th>
-                      <th className="right">Habrían ganado</th>
-                      <th className="right">Habrían perdido</th>
-                      <th className="right">R media</th>
-                      <th className="right">R total</th>
+                      <th scope="col">Estrategia</th>
+                      <th scope="col" className="right">Vistos</th>
+                      <th scope="col" className="right">Habrían ganado</th>
+                      <th scope="col" className="right">Habrían perdido</th>
+                      <th scope="col" className="right">R media</th>
+                      <th scope="col" className="right">R total</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -288,15 +289,18 @@ export function Trades({
           ) : (
             <div className="table-wrap">
               <table className="table">
+                <caption className="sr-only">Setups vistos y no tomados</caption>
                 <thead>
                   <tr>
-                    <th>Fecha</th>
-                    <th>Símbolo</th>
-                    <th>Dir.</th>
-                    <th>Estrategia</th>
-                    <th>Desenlace</th>
-                    <th>Motivo</th>
-                    <th />
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Símbolo</th>
+                    <th scope="col">Dir.</th>
+                    <th scope="col">Estrategia</th>
+                    <th scope="col">Desenlace</th>
+                    <th scope="col">Motivo</th>
+                    <th scope="col">
+                      <span className="sr-only">Acciones</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

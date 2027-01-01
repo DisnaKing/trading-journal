@@ -81,12 +81,12 @@ export function TradeDetail({
 
       <div className="card">
         <div className="card-head">
-          <h3 style={{ fontSize: 20 }}>
+          <h2 style={{ fontSize: 20 }}>
             <span className="sym">{trade.symbol}</span>{' '}
             <span className={trade.direction === 'long' ? 'badge green' : 'badge red'}>
               {trade.direction === 'long' ? 'Largo' : 'Corto'}
             </span>
-          </h3>
+          </h2>
           <span className="card-sub spacer">
             {account?.name ?? (trade.backtestId ? 'Backtesting' : '—')} · {trade.strategy || 'Sin estrategia'}
           </span>
@@ -157,7 +157,7 @@ export function TradeDetail({
       {(trade.emotionBefore || trade.emotionAfter || trade.mistakeTags.length > 0 || trade.tags.length > 0) && (
         <div className="card">
           <div className="card-head">
-            <h3>Psicología y contexto</h3>
+            <h2>Psicología y contexto</h2>
           </div>
           <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(2, 1fr)', borderTop: 'none', paddingTop: 0 }}>
             <div className="mini-stat">
@@ -198,7 +198,7 @@ export function TradeDetail({
       {steps.length > 0 && (
         <div className="card">
           <div className="card-head">
-            <h3>Checklist seguida</h3>
+            <h2>Checklist seguida</h2>
             <span className="card-sub spacer">{adherence === null ? '—' : `${Math.round(adherence)} %`}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -229,7 +229,7 @@ export function TradeDetail({
       {trade.notes && (
         <div className="card">
           <div className="card-head">
-            <h3>Notas</h3>
+            <h2>Notas</h2>
           </div>
           <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{trade.notes}</p>
         </div>
@@ -238,7 +238,7 @@ export function TradeDetail({
       {trade.images.length > 0 && (
         <div className="card">
           <div className="card-head">
-            <h3>Capturas</h3>
+            <h2>Capturas</h2>
             <span className="card-sub spacer">{trade.images.length}</span>
           </div>
           <div className="trade-shots">

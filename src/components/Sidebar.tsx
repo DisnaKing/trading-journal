@@ -52,7 +52,7 @@ export function Sidebar() {
     <aside className="sidebar">
       <div className="brand">
         <span className="brand-mark">
-          <TrendingUp size={17} />
+          <TrendingUp size={17} aria-hidden="true" />
         </span>
         <span>
           <span className="brand-name">Trading Journal</span>
@@ -61,24 +61,32 @@ export function Sidebar() {
         </span>
       </div>
 
-      {ITEMS.map((item) => {
-        const header = item.group !== lastGroup ? item.group : null;
-        lastGroup = item.group;
-        const Icon = item.icon;
-        return (
-          <div key={item.view}>
-            {header && <div className="nav-label">{header}</div>}
-            <button
-              className={current === item.view ? 'nav-item active' : 'nav-item'}
-              onClick={() => go({ name: item.view } as View)}
-            >
-              <Icon size={16} />
-              {item.label}
-              {counts[item.view] !== undefined && <span className="count">{counts[item.view]}</span>}
-            </button>
-          </div>
-        );
-      })}
+      <nav className="sidebar-nav" aria-label="Secciones">
+        {ITEMS.map((item) => {
+          const header = item.group !== lastGroup ? item.group : null;
+          lastGroup = item.group;
+          const Icon = item.icon;
+          const isCurrent = current === item.view;
+          return (
+            <div key={item.view}>
+              {header && <div className="nav-label">{header}</div>}
+              <button
+                className={isCurrent ? 'nav-item active' : 'nav-item'}
+                aria-current={isCurrent ? 'page' : undefined}
+                onClick={() => go({ name: item.view } as View)}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {item.label}
+                {counts[item.view] !== undefined && (
+                  <span className="count" aria-hidden="true">
+                    {counts[item.view]}
+                  </span>
+                )}
+              </button>
+            </div>
+          );
+        })}
+      </nav>
 
       <div className="sidebar-foot">
         <span className="dot" style={{ background: 'var(--green)' }} />

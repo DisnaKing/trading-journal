@@ -61,7 +61,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
     <div className="page" style={{ maxWidth: 780 }}>
       <div className="card">
         <div className="card-head">
-          <h3>Apariencia</h3>
+          <h2>Apariencia</h2>
         </div>
         <div className="row">
           <span className="dim" style={{ fontSize: 13 }}>
@@ -82,7 +82,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
 
       <div className="card">
         <div className="card-head">
-          <h3>Checklist previa a la sesión</h3>
+          <h2>Checklist previa a la sesión</h2>
           <span className="card-sub spacer">Se copia al diario de cada día</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -128,7 +128,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
 
       <div className="card">
         <div className="card-head">
-          <h3>Tus datos</h3>
+          <h2>Tus datos</h2>
           <span className="card-sub spacer">Todo se guarda en tu ordenador, nada sale de aquí</span>
         </div>
 
@@ -215,7 +215,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
       {isElectron && (
         <div className="card">
           <div className="card-head">
-            <h3>Segunda copia</h3>
+            <h2>Segunda copia</h2>
             <span className="card-sub spacer">Por ejemplo, en una carpeta de la nube</span>
           </div>
           <p className="dim" style={{ fontSize: 13, marginTop: 0 }}>
@@ -292,7 +292,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
 
       <div className="card">
         <div className="card-head">
-          <h3>Probar la aplicación</h3>
+          <h2>Probar la aplicación</h2>
         </div>
         <p className="dim" style={{ fontSize: 13, marginTop: 0 }}>
           Añade una cuenta de ejemplo con tres meses de operaciones, una sesión de backtesting y varias entradas de
@@ -318,7 +318,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
 
       <div className="card">
         <div className="card-head">
-          <h3>Actualizaciones</h3>
+          <h2>Actualizaciones</h2>
           <span className="card-sub spacer">Se descargan solas; tú decides cuándo reiniciar</span>
         </div>
         <div className="row wrap">
