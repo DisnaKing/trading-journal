@@ -1,0 +1,51 @@
+Time,Text
+2026-03-19 13:18:44,Order 9100004012 for symbol FX_IDC:EURUSD has been executed at price 1.09320 for 5100 units
+2026-03-19 13:18:44,Order 9100004013 successfully cancelled
+2026-03-18 12:04:11,Order 9100004013 modification confirmed
+2026-03-18 12:04:11,Order 9100004012 modification confirmed
+2026-03-18 12:04:11,Modify position for symbol FX_IDC:EURUSD with SL 1.09320 and TP 1.08840
+2026-03-18 07:30:09,Order 9100004012 activated at price 1.09810
+2026-03-18 07:30:09,Order 9100004013 activated at price 1.08840
+2026-03-18 07:30:09,Order 9100004011 for symbol FX_IDC:EURUSD has been executed at price 1.09455 for 5100 units
+2026-03-18 07:28:11,Order 9100004013 successfully placed
+2026-03-18 07:28:11,Order 9100004012 successfully placed
+2026-03-18 07:28:11,Order 9100004011 successfully placed
+2026-03-18 07:28:11,Call to place limit order to sell 5100 units of symbol FX_IDC:EURUSD at price 1.09450 with SL 1.09810 and TP 1.08840
+2026-03-18 07:27:03,Order 9100003903 rejected; reason: out_of_session
+2026-03-18 07:27:03,Order 9100003902 rejected; reason: out_of_session
+2026-03-18 07:27:03,Order 9100003901 rejected; reason: out_of_session
+2026-03-18 07:27:03,Call to place market order to sell 5100 units of symbol FX_IDC:EURUSD with SL 1.09810 and TP 1.08840
+2026-03-18 07:26:51,Order 9100003802 successfully cancelled
+2026-03-18 07:26:51,Order 9100003803 successfully cancelled
+2026-03-18 07:26:51,Order 9100003801 successfully cancelled
+2026-03-18 07:26:18,Order 9100003803 successfully placed
+2026-03-18 07:26:18,Order 9100003802 successfully placed
+2026-03-18 07:26:18,Order 9100003801 successfully placed
+2026-03-18 07:26:18,Call to place limit order to sell 5100 units of symbol FX_IDC:EURUSD at price 1.09450 with SL 1.09810 and TP 1.08840
+2026-03-13 09:22:31,Order 9100003012 for symbol FX_IDC:EURUSD has been executed at price 1.08595 for 3750 units
+2026-03-13 09:22:31,Order 9100003013 successfully cancelled
+2026-03-12 18:41:08,Order 9100003013 modification confirmed
+2026-03-12 18:41:08,Order 9100003012 modification confirmed
+2026-03-12 18:41:08,Modify position for symbol FX_IDC:EURUSD with SL 1.08595 and TP 1.08210
+2026-03-12 18:40:44,Order 9100003013 modification confirmed
+2026-03-12 18:40:44,Order 9100003012 modification confirmed
+2026-03-12 18:40:44,Modify position for symbol FX_IDC:EURUSD with SL 1.08720 and TP 1.08210
+2026-03-12 18:40:19,Order 9100003013 modification confirmed
+2026-03-12 18:40:19,Order 9100003012 modification confirmed
+2026-03-12 18:40:19,Modify position for symbol FX_IDC:EURUSD with SL 1.08755 and TP 1.08210
+2026-03-12 14:05:29,Order 9100003013 modification confirmed
+2026-03-12 14:05:29,Order 9100003012 modification confirmed
+2026-03-12 14:05:29,Modify position for symbol FX_IDC:EURUSD with SL 1.08805 and TP 1.08210
+2026-03-12 14:05:17,Order 9100003012 activated at price 1.08800
+2026-03-12 14:05:17,Order 9100003013 activated at price 1.08210
+2026-03-12 14:05:17,Order 9100003011 for symbol FX_IDC:EURUSD has been executed at price 1.08670 for 3750 units
+2026-03-12 14:04:02,Order 9100003013 successfully placed
+2026-03-12 14:04:02,Order 9100003012 successfully placed
+2026-03-12 14:04:02,Order 9100003011 successfully placed
+2026-03-12 14:04:02,Call to place market order to sell 3750 units of symbol FX_IDC:EURUSD with SL 1.08800 and TP 1.08210
+2026-03-10 11:05:40,Order 9100002012 for symbol FX_IDC:EURUSD has been executed at price 1.08915 for 12500 units
+2026-03-10 11:05:40,Order 9100002013 successfully cancelled
+2026-03-10 08:20:33,Order 9100002012 activated at price 1.08920
+2026-03-10 08:20:33,Order 9100002013 activated at price 1.09780
+2026-03-10 08:20:33,Order 9100002011 for symbol FX_IDC:EURUSD has been executed at price 1.09240 for 12500 units
+2026-03-10 08:11:05,Order 9100002013 successfully placed
