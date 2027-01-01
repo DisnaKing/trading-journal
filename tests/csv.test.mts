@@ -65,6 +65,22 @@ test('detecta duplicados por huella', () => {
   assert.equal(second.trades[0].duplicate, true);
 });
 
+test('el mapeo genérico conserva 10 lotes de EURUSD y no los toma como unidades', () => {
+  const csv = [
+    'Symbol,Side,Quantity,Price,Time',
+    'EURUSD,Buy,10,1.10000,2026-03-10T15:30',
+    'EURUSD,Sell,10,1.10100,2026-03-10T16:00',
+  ].join('\n');
+  const parsed = parseCsv(csv);
+  const columns = suggestMapping(parsed.headers);
+  const kept = buildProposedTrades(parsed, { columns, mode: 'executions', filledStatus: null }, catalog, []);
+  assert.equal(kept.trades[0].quantity, 10);
+  assert.equal(kept.trades[0].pnl, 1000);
+
+  const asUnits = buildProposedTrades(parsed, { columns, mode: 'executions', filledStatus: null }, catalog, [], 'units');
+  assert.equal(asUnits.trades[0].quantity, 10 / 100_000);
+});
+
 test('FIFO: una venta parcial deja la operación abierta', () => {
   const executions = mapExecutions(
     [

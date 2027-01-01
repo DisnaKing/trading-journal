@@ -480,7 +480,7 @@ export function finishTrade(
   },
   instruments: Instrument[],
   existing: Trade[],
-  quantityMode: 'auto' | 'units' | 'catalog' = 'auto'
+  quantityMode: 'units' | 'catalog' = 'catalog'
 ): ProposedTrade {
   const inst = findInstrument(instruments, partial.symbol);
   const symbol = catalogSymbol(partial.symbol, instruments);
@@ -527,10 +527,11 @@ export function buildProposedTrades(
   parsed: ParsedCsv,
   mapping: Pick<CsvMapping, 'columns' | 'mode' | 'filledStatus'>,
   instruments: Instrument[],
-  existing: Trade[]
+  existing: Trade[],
+  quantityMode: 'units' | 'catalog' = 'catalog'
 ): { trades: ProposedTrade[]; skipped: { index: number; reason: string }[] } {
   if (mapping.mode === 'trades') {
-    return mapClosedRows(parsed.rows, mapping, instruments, existing);
+    return mapClosedRows(parsed.rows, mapping, instruments, existing, quantityMode);
   }
   const { executions, skipped } = mapExecutions(parsed.rows, mapping);
   const grouped = groupExecutions(executions);
@@ -563,7 +564,8 @@ export function buildProposedTrades(
         importKey,
       },
       instruments,
-      existing
+      existing,
+      quantityMode
     );
   });
   return { trades, skipped };
@@ -573,7 +575,8 @@ function mapClosedRows(
   rows: Record<string, string>[],
   mapping: Pick<CsvMapping, 'columns' | 'filledStatus'>,
   instruments: Instrument[],
-  existing: Trade[]
+  existing: Trade[],
+  quantityMode: 'units' | 'catalog'
 ): { trades: ProposedTrade[]; skipped: { index: number; reason: string }[] } {
   const trades: ProposedTrade[] = [];
   const skipped: { index: number; reason: string }[] = [];
@@ -616,7 +619,8 @@ function mapClosedRows(
           importKey,
         },
         instruments,
-        existing
+        existing,
+        quantityMode
       )
     );
   });
