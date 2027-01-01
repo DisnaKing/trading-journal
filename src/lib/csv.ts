@@ -1,6 +1,6 @@
 import type { CsvField, CsvImportMode, CsvMapping, Direction, Instrument, Trade } from '../types';
 import { computePnl, computeRisk } from './calc';
-import { findInstrument, multiplierForTrade } from './instruments';
+import { catalogSymbol, findInstrument, multiplierForTrade, toCatalogQuantity } from './instruments';
 
 /* Importación de CSV: parseo, mapeo de columnas, agrupación de ejecuciones
    en operaciones y detección de duplicados. El preset de TradingView no
@@ -29,19 +29,19 @@ export const CSV_FIELDS: { key: CsvField; label: string; hint: string }[] = [
 const ALIASES: Record<CsvField, string[]> = {
   symbol: ['symbol', 'símbolo', 'simbolo', 'ticker', 'instrument', 'instrumento', 'asset'],
   side: ['side', 'lado', 'direction', 'dirección', 'direccion', 'action', 'type', 'tipo'],
-  quantity: ['quantity', 'qty', 'cantidad', 'size', 'tamaño', 'tamano', 'contracts', 'volume', 'filled qty', 'filled'],
+  quantity: ['quantity', 'qty', 'cantidad', 'size', 'tamaño', 'tamano', 'contracts', 'volume', 'filled qty', 'filled', 'size (qty)'],
   price: ['price', 'precio', 'avg price', 'average price', 'avg fill price'],
   fillPrice: ['fill price', 'fillprice', 'precio de fill', 'precio fill', 'avg fill price'],
   entryPrice: ['entry price', 'entry', 'entrada', 'precio de entrada', 'open price', 'avg entry price'],
   exitPrice: ['exit price', 'exit', 'salida', 'precio de salida', 'close price', 'avg exit price', 'avg close price'],
   status: ['status', 'estado', 'order status'],
-  commission: ['commission', 'commissions', 'comisión', 'comision', 'fee', 'fees', 'comisiones'],
-  time: ['placing time', 'time', 'hora', 'fecha', 'datetime', 'open time', 'opening time', 'hora de apertura', 'placed time'],
+  commission: ['commission', 'commissions', 'comisión', 'comision', 'fee', 'fees', 'comisiones', 'commission eur'],
+  time: ['placing time', 'time', 'hora', 'fecha', 'datetime', 'open time', 'opening time', 'hora de apertura', 'placed time', 'date and time'],
   closeTime: ['closing time', 'close time', 'hora de cierre', 'closed time', 'exit time'],
   orderId: ['order id', 'orderid', 'id', 'id de orden', 'ticket'],
-  pnl: ['pnl', 'p&l', 'profit', 'resultado', 'realized pnl', 'net pnl', 'beneficio'],
+  pnl: ['pnl', 'p&l', 'profit', 'resultado', 'realized pnl', 'net pnl', 'net pnl eur', 'beneficio'],
   stopLoss: ['stop price', 'stop', 'stop loss', 'sl'],
-  takeProfit: ['limit price', 'take profit', 'tp', 'objetivo'],
+  takeProfit: ['take profit', 'tp', 'objetivo'],
 };
 
 export interface ParsedCsv {
@@ -211,12 +211,35 @@ function parseSide(raw: string): 'buy' | 'sell' | null {
   return null;
 }
 
+const MONTHS: Record<string, string> = {
+  jan: '01',
+  feb: '02',
+  mar: '03',
+  apr: '04',
+  may: '05',
+  jun: '06',
+  jul: '07',
+  aug: '08',
+  sep: '09',
+  oct: '10',
+  nov: '11',
+  dec: '12',
+};
+
 /** Convierte fechas habituales a "YYYY-MM-DDTHH:MM" local, sin zona. */
 export function parseCsvTime(raw: string): string | null {
   const s = raw.trim();
   if (!s) return null;
   const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}T${iso[4]}:${iso[5]}`;
+  // TradingView list of trades: "Sep 23, 2026, 15:49" / "Oct 6, 2026, 12:06"
+  const named = s.match(/^([A-Za-z]{3})\s+(\d{1,2}),\s+(\d{4}),\s+(\d{1,2}):(\d{2})/);
+  if (named) {
+    const month = MONTHS[named[1].toLowerCase()];
+    if (month) {
+      return `${named[3]}-${month}-${named[2].padStart(2, '0')}T${named[4].padStart(2, '0')}:${named[5]}`;
+    }
+  }
   const dmy = s.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
   if (dmy) {
     const a = Number(dmy[1]);
@@ -267,7 +290,7 @@ export function mapExecutions(
     }
     executions.push({
       index,
-      symbol,
+      symbol: symbol.toUpperCase(),
       side,
       quantity,
       price,
@@ -411,17 +434,36 @@ export function tradeFingerprint(t: {
   exitPrice: number | null;
 }): string {
   return [
-    t.symbol.toUpperCase(),
+    canonicalFingerprintSymbol(t.symbol),
     t.direction,
-    t.openedAt,
-    t.closedAt ?? '',
-    t.quantity.toFixed(4),
+    (t.openedAt || '').slice(0, 16),
+    (t.closedAt ?? '').slice(0, 16),
+    t.quantity.toFixed(6),
     t.entryPrice.toFixed(6),
     t.exitPrice === null ? '' : t.exitPrice.toFixed(6),
   ].join('|');
 }
 
-function finishTrade(
+function canonicalFingerprintSymbol(symbol: string): string {
+  const colon = symbol.lastIndexOf(':');
+  return (colon >= 0 ? symbol.slice(colon + 1) : symbol).toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export function isDuplicateTrade(existing: Trade[], candidate: {
+  symbol: string;
+  direction: string;
+  openedAt: string;
+  closedAt: string | null;
+  quantity: number;
+  entryPrice: number;
+  exitPrice: number | null;
+  importKey: string;
+}): boolean {
+  const fp = tradeFingerprint(candidate);
+  return existing.some((t) => (t.importKey && t.importKey === candidate.importKey) || tradeFingerprint(t) === fp);
+}
+
+export function finishTrade(
   partial: {
     symbol: string;
     direction: Direction;
@@ -437,32 +479,35 @@ function finishTrade(
     importKey: string;
   },
   instruments: Instrument[],
-  existing: Trade[]
+  existing: Trade[],
+  quantityMode: 'auto' | 'units' | 'catalog' = 'auto'
 ): ProposedTrade {
-  const closed = Boolean(partial.closedAt && partial.exitPrice !== null);
+  const inst = findInstrument(instruments, partial.symbol);
+  const symbol = catalogSymbol(partial.symbol, instruments);
+  const quantity = toCatalogQuantity(inst, partial.quantity, quantityMode);
+  const normalized = { ...partial, symbol, quantity };
+  const closed = Boolean(normalized.closedAt && normalized.exitPrice !== null);
   const mappedPnl = partial.pnl;
-  const mult = multiplierForTrade(instruments, partial, partial.exitPrice ?? partial.entryPrice);
+  const mult = multiplierForTrade(instruments, normalized, normalized.exitPrice ?? normalized.entryPrice);
   const computed = closed
-    ? Number(computePnl(partial.direction, partial.entryPrice, partial.exitPrice as number, partial.quantity, partial.fees, mult).toFixed(2))
+    ? Number(computePnl(normalized.direction, normalized.entryPrice, normalized.exitPrice as number, normalized.quantity, normalized.fees, mult).toFixed(2))
     : 0;
   const pnlManual = mappedPnl !== null && mappedPnl !== undefined && Number.isFinite(mappedPnl);
   const pnl = closed ? (pnlManual ? Number((mappedPnl as number).toFixed(2)) : computed) : 0;
-  const inst = findInstrument(instruments, partial.symbol);
-  const riskMult = multiplierForTrade(instruments, partial, partial.entryPrice);
+  const riskMult = multiplierForTrade(instruments, normalized, normalized.entryPrice);
   const riskAmount =
-    partial.stopLoss !== null
-      ? Number(computeRisk(partial.entryPrice, partial.stopLoss, partial.quantity, riskMult).toFixed(2))
+    normalized.stopLoss !== null
+      ? Number(computeRisk(normalized.entryPrice, normalized.stopLoss, normalized.quantity, riskMult).toFixed(2))
       : null;
   const importKey = partial.importKey;
-  const duplicate = existing.some(
-    (t) => t.importKey === importKey || tradeFingerprint(t) === tradeFingerprint(partial)
-  );
+  const duplicate = isDuplicateTrade(existing, { ...normalized, importKey });
+  partial = normalized;
   return {
     key: importKey,
     symbol: partial.symbol,
     direction: partial.direction,
     quantity: partial.quantity,
-    entryPrice: Number(partial.entryPrice.toFixed(inst?.tickSize && inst.tickSize < 0.001 ? 6 : 4)),
+    entryPrice: Number(partial.entryPrice.toFixed(inst?.tickSize && inst.tickSize < 0.001 ? 6 : 5)),
     exitPrice: partial.exitPrice,
     openedAt: partial.openedAt,
     closedAt: partial.closedAt,

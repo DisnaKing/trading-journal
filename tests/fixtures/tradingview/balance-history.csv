@@ -1,0 +1,5 @@
+Time,Balance before,Balance after,Realized PnL (value),Realized PnL (currency),Action
+2026-10-06 12:06:16,4922.722778211132,4923.7895088880405,1.0667306769082643,EUR,"Close short position for symbol FX_IDC:EURUSD at price 1.12482 for 4444 units. Position AVG Price was 1.125090, currency: USD, rate: 0.889031, point value: 1.000000"
+2026-09-29 20:38:58,4922.334093109552,4922.722778211132,0.38868510158044955,EUR,"Close short position for symbol FX_IDC:EURUSD at price 1.13408 for 4408 units. Position AVG Price was 1.134180, currency: USD, rate: 0.881772, point value: 1.000000"
+2026-09-28 09:01:08,5023.374249973683,4922.334093109552,-101.04015686413095,EUR,"Close long position for symbol FX_IDC:EURUSD at price 1.13729 for 101692 units. Position AVG Price was 1.138420, currency: USD, rate: 0.879283, point value: 1.000000"
+2026-09-23 15:49:06,5000,5023.374249973683,23.37424997368271,EUR,"Close short position for symbol OANDA:EURUSD at price 1.13996 for 4361 units. Position AVG Price was 1.146070, currency: USD, rate: 0.877224, point value: 1.000000"
