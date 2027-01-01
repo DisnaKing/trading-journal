@@ -95,12 +95,12 @@ export function Instruments() {
                   </td>
                   <td>
                     <div className="actions">
-                      <button className="btn btn-ghost btn-icon" onClick={() => setEditing(item)} title="Editar">
+                      <button className="btn btn-ghost btn-icon" onClick={() => setEditing(item)} aria-label={`Editar ${item.symbol}`}>
                         <Pencil size={13} />
                       </button>
                       <button
                         className="btn btn-ghost btn-icon"
-                        title="Eliminar"
+                        aria-label={`Eliminar ${item.symbol}`}
                         onClick={async () => {
                           const ok = await storage.confirm({
                             message: `¿Quitar ${item.symbol} del catálogo?`,

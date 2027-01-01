@@ -6,7 +6,7 @@ import { computeMetrics } from '../lib/calc';
 import { fundedStatus } from '../lib/funded';
 import { money, percent, ratio } from '../lib/format';
 import { storage } from '../lib/storage';
-import { Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
+import { ColorPicker, Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
 
 // Acentos vibrantes, que es lo que se ve sobre fondo negro.
 const COLORS = ['#3d9bff', '#39ff14', '#ff6b6b', '#ffc14d', '#bf00ff', '#00e5ff', '#ff5ec4', '#ffd700'];
@@ -84,19 +84,19 @@ export function Accounts() {
                     </div>
                   </div>
                   <div className="row spacer" style={{ gap: 2 }}>
-                    <button className="btn btn-ghost btn-icon" onClick={() => setEditing(account)} title="Editar">
+                    <button className="btn btn-ghost btn-icon" onClick={() => setEditing(account)} aria-label={`Editar ${account.name}`}>
                       <Pencil size={14} />
                     </button>
                     <button
                       className="btn btn-ghost btn-icon"
-                      title={account.archived ? 'Reactivar' : 'Archivar'}
+                      aria-label={account.archived ? `Reactivar ${account.name}` : `Archivar ${account.name}`}
                       onClick={() => updateAccount(account.id, { archived: !account.archived })}
                     >
                       {account.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
                     </button>
                     <button
                       className="btn btn-ghost btn-icon"
-                      title="Eliminar"
+                      aria-label={`Eliminar ${account.name}`}
                       onClick={async () => {
                         const ok = await storage.confirm({
                           message: `¿Eliminar la cuenta "${account.name}"?`,
@@ -365,22 +365,7 @@ function AccountForm({
             </select>
           </Field>
           <Field label="Color">
-            <div className="row wrap" style={{ gap: 6 }}>
-              {COLORS.map((color) => (
-                <button
-                  key={color}
-                  onClick={() => set('color', color)}
-                  style={{
-                    width: 24,
-                    height: 24,
-                    background: color,
-                    border: form.color === color ? '2px solid var(--text)' : '2px solid transparent',
-                    cursor: 'pointer',
-                  }}
-                  aria-label={color}
-                />
-              ))}
-            </div>
+            <ColorPicker value={form.color} colors={COLORS} onChange={(color) => set('color', color)} />
           </Field>
         </div>
 

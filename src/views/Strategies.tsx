@@ -6,7 +6,7 @@ import { dailyStats } from '../lib/calc';
 import { computeDiscipline, gradeClass } from '../lib/discipline';
 import { uid } from '../lib/id';
 import { storage } from '../lib/storage';
-import { Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
+import { ColorPicker, Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
 
 const COLORS = ['#3d9bff', '#39ff14', '#ff6b6b', '#ffc14d', '#bf00ff', '#00e5ff', '#ff5ec4', '#ffd700'];
 
@@ -129,10 +129,10 @@ function StrategyCard({
           </div>
         </div>
         <div className="row spacer" style={{ gap: 2 }}>
-          <button className="btn btn-ghost btn-icon" onClick={onEdit} title="Editar">
+          <button className="btn btn-ghost btn-icon" onClick={onEdit} aria-label="Editar estrategia">
             <Pencil size={14} />
           </button>
-          <button className="btn btn-ghost btn-icon" onClick={onDelete} title="Eliminar">
+          <button className="btn btn-ghost btn-icon" onClick={onDelete} aria-label="Eliminar estrategia">
             <Trash2 size={14} />
           </button>
         </div>
@@ -297,22 +297,7 @@ function StrategyForm({
               />
             </Field>
             <Field label="Color">
-              <div className="row wrap" style={{ gap: 6 }}>
-                {COLORS.map((color) => (
-                  <button
-                    key={color}
-                    onClick={() => set('color', color)}
-                    style={{
-                      width: 24,
-                      height: 24,
-                      background: color,
-                      border: form.color === color ? '2px solid var(--text)' : '2px solid transparent',
-                      cursor: 'pointer',
-                    }}
-                    aria-label={color}
-                  />
-                ))}
-              </div>
+              <ColorPicker value={form.color} colors={COLORS} onChange={(color) => set('color', color)} />
             </Field>
           </div>
 
@@ -344,7 +329,7 @@ function StrategyForm({
                     className="btn btn-ghost btn-icon"
                     style={{ padding: 1 }}
                     onClick={() => moveStep(index, -1)}
-                    title="Subir"
+                    aria-label={`Subir paso ${index + 1}`}
                   >
                     <ArrowUp size={11} />
                   </button>
@@ -352,7 +337,7 @@ function StrategyForm({
                     className="btn btn-ghost btn-icon"
                     style={{ padding: 1 }}
                     onClick={() => moveStep(index, 1)}
-                    title="Bajar"
+                    aria-label={`Bajar paso ${index + 1}`}
                   >
                     <ArrowDown size={11} />
                   </button>
@@ -360,6 +345,7 @@ function StrategyForm({
 
                 <input
                   className="input"
+                  aria-label={`Texto del paso ${index + 1}`}
                   placeholder={`Paso ${index + 1}: qué compruebas antes de entrar`}
                   value={step.text}
                   onChange={(e) =>
@@ -378,7 +364,8 @@ function StrategyForm({
                 <button
                   className={step.critical ? 'btn btn-sm' : 'btn btn-sm btn-ghost'}
                   style={step.critical ? { color: 'var(--amber)', borderColor: 'var(--amber)' } : undefined}
-                  title={step.critical ? 'Paso crítico' : 'Marcar como crítico'}
+                  aria-label={step.critical ? 'Paso crítico' : 'Marcar como crítico'}
+                  aria-pressed={step.critical}
                   onClick={() =>
                     setSteps(form.steps.map((s) => (s.id === step.id ? { ...s, critical: !s.critical } : s)))
                   }
@@ -389,7 +376,7 @@ function StrategyForm({
                 <button
                   className="btn btn-ghost btn-icon"
                   onClick={() => setSteps(form.steps.filter((s) => s.id !== step.id))}
-                  title="Quitar paso"
+                  aria-label={`Quitar paso ${index + 1}`}
                 >
                   <X size={13} />
                 </button>

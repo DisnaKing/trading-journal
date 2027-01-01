@@ -7,7 +7,7 @@ import { downloadText, tradesToCsv } from '../lib/exportCsv';
 import { missedByStrategy } from '../lib/missed';
 import { money, percent, ratio, shortDate, timeOnly } from '../lib/format';
 import { TradesTable } from '../components/TradesTable';
-import { Empty } from '../components/ui';
+import { Empty, Segmented } from '../components/ui';
 import { CsvImport } from '../components/CsvImport';
 import { MissedTradeForm, type MissedDraft } from '../components/MissedTradeForm';
 
@@ -96,14 +96,15 @@ export function Trades({
   return (
     <div className="page">
       <div className="toolbar">
-        <div className="segmented">
-          <button className={tab === 'tomadas' ? 'on' : ''} onClick={() => setTab('tomadas')}>
-            Tomadas
-          </button>
-          <button className={tab === 'perdidas' ? 'on' : ''} onClick={() => setTab('perdidas')}>
-            No tomadas ({missed.length})
-          </button>
-        </div>
+        <Segmented<Tab>
+          label="Tipo de operaciones"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'tomadas', label: 'Tomadas' },
+            { value: 'perdidas', label: `No tomadas (${missed.length})` },
+          ]}
+        />
       </div>
 
       {tab === 'tomadas' ? (
@@ -113,20 +114,21 @@ export function Trades({
               <Search size={14} />
               <input
                 className="input"
+                aria-label="Buscar operaciones"
                 placeholder="Buscar por símbolo, estrategia, etiqueta o nota…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
 
-            <select className="select" style={{ width: 'auto' }} value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome)}>
+            <select className="select" style={{ width: 'auto' }} aria-label="Filtrar por resultado" value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome)}>
               <option value="todas">Todas</option>
               <option value="ganadoras">Solo ganadoras</option>
               <option value="perdedoras">Solo perdedoras</option>
               <option value="abiertas">Solo abiertas</option>
             </select>
 
-            <select className="select" style={{ width: 'auto' }} value={strategy} onChange={(e) => setStrategy(e.target.value)}>
+            <select className="select" style={{ width: 'auto' }} aria-label="Filtrar por estrategia" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
               <option value="">Cualquier estrategia</option>
               {strategies.map((s) => (
                 <option key={s} value={s}>
@@ -135,8 +137,8 @@ export function Trades({
               ))}
             </select>
 
-            <input className="input" style={{ width: 'auto' }} type="date" value={from} onChange={(e) => setFrom(e.target.value)} title="Desde" />
-            <input className="input" style={{ width: 'auto' }} type="date" value={to} onChange={(e) => setTo(e.target.value)} title="Hasta" />
+            <input className="input" style={{ width: 'auto' }} type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Desde" />
+            <input className="input" style={{ width: 'auto' }} type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Hasta" />
 
             {hasFilters && (
               <button

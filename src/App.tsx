@@ -4,7 +4,7 @@ import type { Trade } from './types';
 import { flushSave, sendPendingNow, useCurrency, useInitialBalance, useStore, type View } from './store';
 import { Sidebar } from './components/Sidebar';
 import { TradeForm, type TradeDraft } from './components/TradeForm';
-import { Toast } from './components/ui';
+import { RadioPills, Toast } from './components/ui';
 import { Alerts } from './components/Alerts';
 import { Dashboard } from './views/Dashboard';
 import { Trades } from './views/Trades';
@@ -192,32 +192,29 @@ export default function App() {
 
           <div className="topbar-actions">
             {showAccountPicker && (
-              <div className="row wrap" style={{ gap: 6 }}>
-                {accounts.length > 1 && (
-                  <button
-                    className={activeAccountId === null ? 'account-pill on' : 'account-pill'}
-                    onClick={() => setActiveAccount(null)}
-                  >
-                    Todas
-                  </button>
-                )}
-                {accounts
-                  .filter((a) => !a.archived || a.id === activeAccountId)
-                  .map((account) => (
-                    <button
-                      key={account.id}
-                      className={activeAccountId === account.id ? 'account-pill on' : 'account-pill'}
-                      onClick={() => setActiveAccount(account.id)}
-                    >
-                      <span className="dot" style={{ background: account.color }} />
-                      {account.name}
-                    </button>
-                  ))}
-              </div>
+              <RadioPills
+                label="Cuenta activa"
+                value={activeAccountId ?? 'all'}
+                onChange={(id) => setActiveAccount(id === 'all' ? null : id)}
+                options={[
+                  ...(accounts.length > 1 ? [{ value: 'all', label: 'Todas' }] : []),
+                  ...accounts
+                    .filter((a) => !a.archived || a.id === activeAccountId)
+                    .map((account) => ({
+                      value: account.id,
+                      label: (
+                        <>
+                          <span className="dot" style={{ background: account.color }} />
+                          {account.name}
+                        </>
+                      ),
+                    })),
+                ]}
+              />
             )}
 
             {canAddTrade && (
-              <button className="btn btn-primary" onClick={openNewTrade} title="Ctrl+N">
+              <button className="btn btn-primary" onClick={openNewTrade} aria-label="Nueva operación" title="Ctrl+N">
                 <Plus size={14} /> Operación
               </button>
             )}

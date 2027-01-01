@@ -446,7 +446,7 @@ export function TradeForm({
                 {computed !== null && (
                   <button
                     className="btn btn-icon"
-                    title="Recalcular desde los precios"
+                    aria-label="Recalcular desde los precios"
                     onClick={() => {
                       setPnlManual(false);
                       setPnlKey((k) => k + 1);
@@ -480,7 +480,7 @@ export function TradeForm({
                 {riskFromStop !== null && (
                   <button
                     className="btn btn-icon"
-                    title="Usar el riesgo del stop"
+                    aria-label="Usar el riesgo del stop"
                     onClick={() => {
                       setRiskManual(false);
                       setRiskKey((k) => k + 1);

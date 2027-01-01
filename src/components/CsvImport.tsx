@@ -147,13 +147,13 @@ export function CsvImport({
         <Field label="Fichero CSV">
           <label className="btn" style={{ justifyContent: 'center' }}>
             <Upload size={14} /> {fileName || 'Elegir fichero'}
-            <input type="file" accept=".csv,text/csv" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
+            <input className="sr-only" type="file" accept=".csv,text/csv" onChange={(e) => void onFile(e.target.files?.[0])} />
           </label>
         </Field>
         <Field label="Historial de balance (opcional)" hint="Para guardar el PnL realizado en EUR">
           <label className="btn" style={{ justifyContent: 'center' }}>
             <Upload size={14} /> {balanceName || 'Añadir balance'}
-            <input type="file" accept=".csv,text/csv" hidden onChange={(e) => void onBalanceFile(e.target.files?.[0])} />
+            <input className="sr-only" type="file" accept=".csv,text/csv" onChange={(e) => void onBalanceFile(e.target.files?.[0])} />
           </label>
         </Field>
         <Field label="Cuenta destino">
