@@ -19,6 +19,7 @@ import { longDate, money, number as fmtNumber, percent, ratio } from '../lib/for
 import type { Currency } from '../types';
 import { Calendar } from '../components/Calendar';
 import { DisciplinePanel } from '../components/DisciplinePanel';
+import { DayPanel } from '../components/DayPanel';
 import { BarList, EquityChart, WinRateBar } from '../components/Charts';
 import { TradeChip } from '../components/TradesTable';
 import { Empty } from '../components/ui';
@@ -59,9 +60,15 @@ export function Dashboard({
   const scopedAccounts = activeAccountId
     ? accounts.filter((a) => a.id === activeAccountId)
     : accounts.filter((a) => !a.archived);
-  const strategyIds = [...new Set(scopedAccounts.map((a) => a.strategyId).filter(Boolean))];
+  const strategyIds = [
+    ...new Set([
+      ...scopedAccounts.map((a) => a.strategyId).filter(Boolean),
+      ...trades.map((t) => t.strategyId).filter(Boolean),
+    ]),
+  ];
   const strategyName =
     strategyIds.length === 1 ? strategies.find((s) => s.id === strategyIds[0])?.name ?? null : null;
+  const dayAccount = activeAccountId ? accounts.find((a) => a.id === activeAccountId) ?? null : scopedAccounts.length === 1 ? scopedAccounts[0] : null;
 
   const dayStat = days.get(selectedDay);
   const dayTrades = trades
@@ -111,6 +118,8 @@ export function Dashboard({
 
   return (
     <div className="page">
+      <DayPanel trades={trades} strategies={strategies} account={dayAccount} currency={currency} />
+
       {/* ---------------------- Cifras principales ---------------------- */}
       <div className="grid-stats">
         <div className={`stat accent-line ${metrics.netPnl >= 0 ? 'pos-line' : 'neg-line'}`}>

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ListOrdered, Plus, Search, X } from 'lucide-react';
+import { ListOrdered, Plus, Search, Upload, X } from 'lucide-react';
 import type { Currency, Trade } from '../types';
 import { useLiveTrades, useStore } from '../store';
 import { computeMetrics, tradeDay } from '../lib/calc';
 import { money, percent, ratio } from '../lib/format';
 import { TradesTable } from '../components/TradesTable';
 import { Empty } from '../components/ui';
+import { CsvImport } from '../components/CsvImport';
 
 type Outcome = 'todas' | 'ganadoras' | 'perdedoras' | 'abiertas';
 
@@ -29,6 +30,7 @@ export function Trades({
   const [strategy, setStrategy] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [importing, setImporting] = useState(false);
 
   const strategies = useMemo(
     () => [...new Set(trades.map((t) => t.strategy).filter(Boolean))].sort(),
@@ -110,7 +112,10 @@ export function Trades({
           </button>
         )}
 
-        <button className="btn btn-primary spacer" onClick={onNewTrade}>
+        <button className="btn spacer" onClick={() => setImporting(true)} disabled={accounts.length === 0}>
+          <Upload size={14} /> Importar CSV
+        </button>
+        <button className="btn btn-primary" onClick={onNewTrade}>
           <Plus size={14} /> Nueva operación
         </button>
       </div>
@@ -121,9 +126,14 @@ export function Trades({
           title="Aún no has registrado operaciones"
           text="Cada operación que añadas alimenta el calendario, la curva de capital y las estadísticas del resumen."
           action={
-            <button className="btn btn-primary" onClick={onNewTrade}>
-              <Plus size={14} /> Registrar la primera
-            </button>
+            <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
+              <button className="btn btn-primary" onClick={onNewTrade}>
+                <Plus size={14} /> Registrar la primera
+              </button>
+              <button className="btn" onClick={() => setImporting(true)} disabled={accounts.length === 0}>
+                <Upload size={14} /> Importar CSV
+              </button>
+            </div>
           }
         />
       ) : (
@@ -176,6 +186,15 @@ export function Trades({
             />
           )}
         </>
+      )}
+
+      {importing && (
+        <CsvImport
+          accounts={accounts.filter((a) => !a.archived)}
+          defaultAccountId={activeAccountId}
+          onClose={() => setImporting(false)}
+          onDone={() => setImporting(false)}
+        />
       )}
     </div>
   );

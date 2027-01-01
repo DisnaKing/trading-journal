@@ -16,12 +16,14 @@ import { Journals } from './views/Journals';
 import { JournalEditor } from './views/JournalEditor';
 import { Stats } from './views/Stats';
 import { Settings } from './views/Settings';
+import { Instruments } from './views/Instruments';
 import { storage } from './lib/storage';
 
 const TITLES: Record<View['name'], string> = {
   dashboard: 'Resumen',
   trades: 'Operaciones',
   stats: 'Estadísticas',
+  instruments: 'Instrumentos',
   accounts: 'Cuentas',
   strategies: 'Estrategias',
   backtests: 'Backtesting',
@@ -219,6 +221,7 @@ export default function App() {
         {view.name === 'stats' && <Stats currency={currency} initialBalance={initialBalance} />}
         {view.name === 'accounts' && <Accounts />}
         {view.name === 'strategies' && <Strategies />}
+        {view.name === 'instruments' && <Instruments />}
         {view.name === 'backtests' && <Backtests />}
         {view.name === 'backtest' && (
           <BacktestDetail

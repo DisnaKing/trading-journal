@@ -1,0 +1,64 @@
+{
+  "accounts": [
+    {
+      "id": "acc_bk",
+      "name": "Copia antigua",
+      "broker": "Broker",
+      "currency": "EUR",
+      "initialBalance": 10000,
+      "kind": "demo",
+      "color": "#3d9bff",
+      "strategyId": "str_bk",
+      "archived": false,
+      "createdAt": "2026-02-01T09:00:00.000Z"
+    }
+  ],
+  "strategies": [
+    {
+      "id": "str_bk",
+      "name": "Media",
+      "description": "",
+      "markets": "EURUSD",
+      "timeframe": "15m",
+      "steps": [{ "id": "stp1", "text": "Esperar", "critical": true }],
+      "risk": { "maxTradesPerDay": 2 },
+      "color": "#3d9bff",
+      "archived": false,
+      "createdAt": "2026-02-01T09:00:00.000Z",
+      "updatedAt": "2026-02-01T09:00:00.000Z"
+    }
+  ],
+  "trades": [
+    {
+      "id": "trd_eur",
+      "accountId": "acc_bk",
+      "backtestId": null,
+      "symbol": "EURUSD",
+      "direction": "short",
+      "openedAt": "2026-02-02T09:00",
+      "closedAt": "2026-02-02T10:00",
+      "quantity": 1,
+      "entryPrice": 1.1,
+      "exitPrice": 1.099,
+      "stopLoss": 1.101,
+      "takeProfit": 1.098,
+      "pnl": 0.001,
+      "fees": 0,
+      "riskAmount": 0.001,
+      "strategy": "",
+      "strategyId": null,
+      "stepsFollowed": [],
+      "stepsTotal": 0,
+      "session": "londres",
+      "tags": [],
+      "execution": null,
+      "notes": "",
+      "images": [],
+      "createdAt": "2026-02-02T10:00:00.000Z",
+      "updatedAt": "2026-02-02T10:00:00.000Z"
+    }
+  ],
+  "backtests": [],
+  "journals": [],
+  "settings": { "locale": "es-ES", "activeAccountId": "acc_bk" }
+}
