@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Cloud, Download, FolderOpen, Moon, Sun, Upload, Sparkles } from 'lucide-react';
+import { Cloud, Download, FolderOpen, Moon, RefreshCw, Sun, Upload, Sparkles } from 'lucide-react';
 import { useStore } from '../store';
 import { storage, isElectron } from '../lib/storage';
 import { seedDemoData } from '../lib/demo';
-import type { AppInfo } from '../types';
+import type { AppInfo, UpdateStatus } from '../types';
 
 export function Settings({ onToast }: { onToast: (message: string) => void }) {
   const db = useStore((s) => s.db);
@@ -14,12 +14,18 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
   const setExternal = useStore((s) => s.setExternal);
   const [externalBusy, setExternalBusy] = useState(false);
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [update, setUpdate] = useState<UpdateStatus | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>(
     () => (localStorage.getItem('tj-theme') as 'dark' | 'light') || 'dark'
   );
 
   useEffect(() => {
     void storage.appInfo().then(setInfo);
+  }, []);
+
+  useEffect(() => {
+    void storage.getUpdateStatus().then(setUpdate);
+    return storage.onUpdateStatus(setUpdate);
   }, []);
 
   useEffect(() => {
@@ -308,6 +314,52 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
         >
           <Sparkles size={14} /> Generar datos de ejemplo
         </button>
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <h3>Actualizaciones</h3>
+          <span className="card-sub spacer">Se descargan solas; tú decides cuándo reiniciar</span>
+        </div>
+        <div className="row wrap">
+          <span className="dim" style={{ fontSize: 13 }}>
+            Versión instalada:{' '}
+            <strong style={{ color: 'var(--text)' }}>{info?.version || update?.currentVersion || '—'}</strong>
+          </span>
+        </div>
+        <p className="dim" style={{ fontSize: 13, marginBottom: 0 }}>
+          {update?.message ||
+            (update?.status === 'idle'
+              ? 'Pulsa Buscar actualizaciones para comprobar si hay una versión nueva.'
+              : 'Cargando el estado de las actualizaciones…')}
+        </p>
+        <div className="row wrap" style={{ marginTop: 14 }}>
+          <button
+            className="btn"
+            disabled={!update?.enabled || update?.status === 'checking' || update?.status === 'downloading'}
+            onClick={async () => {
+              const next = await storage.checkForUpdates();
+              setUpdate(next);
+            }}
+          >
+            <RefreshCw size={14} /> Buscar actualizaciones
+          </button>
+          {update?.status === 'ready' && (
+            <button
+              className="btn btn-primary"
+              onClick={async () => {
+                const res = await storage.installUpdate();
+                if (!res.ok) onToast(res.error);
+              }}
+            >
+              Reiniciar y actualizar
+            </button>
+          )}
+        </div>
+        <p className="faint" style={{ fontSize: 11.5, marginTop: 12, marginBottom: 0 }}>
+          Las actualizaciones no tocan tus datos de %APPDATA%\Trading Journal. En desarrollo o sin instalar, este
+          botón no busca nada.
+        </p>
       </div>
 
       {info && (
