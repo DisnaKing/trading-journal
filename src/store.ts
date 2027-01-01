@@ -1,19 +1,12 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import type { Account, Backtest, Database, ExternalStatus, Journal, RecoveryNotice, Strategy, Trade } from './types';
+import type { Account, Backtest, CsvMapping, Database, ExternalStatus, Instrument, Journal, RecoveryNotice, Strategy, Trade } from './types';
 import { storage } from './lib/storage';
 import { createSaver, type Saver } from './lib/saver';
 import { nowIso, uid } from './lib/id';
+import { emptyDatabase, migrateDb, recalcAutoTrades } from './lib/migrate';
 
-const EMPTY_DB: Database = {
-  version: 1,
-  accounts: [],
-  strategies: [],
-  trades: [],
-  backtests: [],
-  journals: [],
-  settings: { locale: 'es-ES', activeAccountId: null },
-};
+const EMPTY_DB: Database = emptyDatabase();
 
 /* ---------------------- Guardado diferido ----------------------
    Cada cambio marca la base como sucia y se escribe a disco 400 ms
@@ -50,6 +43,7 @@ export type View =
   | { name: 'journals' }
   | { name: 'journal'; id: string }
   | { name: 'stats' }
+  | { name: 'instruments' }
   | { name: 'settings' };
 
 interface State {
@@ -88,8 +82,17 @@ interface State {
   deleteStrategy(id: string): void;
 
   addTrade(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>): Trade;
+  addTrades(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>[]): Trade[];
   updateTrade(id: string, patch: Partial<Trade>): void;
   deleteTrade(id: string): void;
+
+  addInstrument(data: Omit<Instrument, 'id'>): Instrument;
+  updateInstrument(id: string, patch: Partial<Instrument>): void;
+  deleteInstrument(id: string): void;
+  recalcAuto(): { updated: number; skipped: number };
+
+  saveCsvMapping(data: Omit<CsvMapping, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): CsvMapping;
+  deleteCsvMapping(id: string): void;
 
   addBacktest(data: Omit<Backtest, 'id' | 'createdAt' | 'updatedAt'>): Backtest;
   updateBacktest(id: string, patch: Partial<Backtest>): void;
@@ -147,7 +150,7 @@ export const useStore = create<State>((set, get) => {
       storage.onBackupStatus((external) => set({ external }));
       storage.onBackupWarning((mediaWarning) => set({ mediaWarning }));
       storage.onNotice((notice) => set({ notice }));
-      const db: Database = { ...EMPTY_DB, ...loaded.db };
+      const db: Database = migrateDb(loaded.db);
       // La cuenta activa guardada puede haberse borrado entre sesiones.
       const saved = db.settings?.activeAccountId ?? null;
       const stillExists = saved && db.accounts.some((a) => a.id === saved);
@@ -158,6 +161,10 @@ export const useStore = create<State>((set, get) => {
         notice: loaded.notice ?? null,
         activeAccountId: stillExists ? saved : null,
       });
+      // Persistir la migración (versión, catálogo, estrategia por operación).
+      if ((loaded.db.version ?? 1) < db.version || !Array.isArray((loaded.db as Database).instruments)) {
+        scheduleSave(db);
+      }
     },
 
     async retrySave() {
@@ -252,6 +259,12 @@ export const useStore = create<State>((set, get) => {
       return trade;
     },
 
+    addTrades(data) {
+      const created = data.map((item) => ({ ...item, id: uid('trd'), createdAt: nowIso(), updatedAt: nowIso() }));
+      mutate((db) => ({ ...db, trades: [...db.trades, ...created] }));
+      return created;
+    },
+
     updateTrade(id, patch) {
       mutate((db) => ({
         ...db,
@@ -317,8 +330,68 @@ export const useStore = create<State>((set, get) => {
       mutate((db) => ({ ...db, journals: db.journals.filter((j) => j.id !== id) }));
     },
 
+    addInstrument(data) {
+      const instrument: Instrument = { ...data, id: uid('ins'), aliases: data.aliases ?? [] };
+      mutate((db) => ({ ...db, instruments: [...db.instruments, instrument] }));
+      return instrument;
+    },
+
+    updateInstrument(id, patch) {
+      mutate((db) => ({
+        ...db,
+        instruments: db.instruments.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      }));
+    },
+
+    deleteInstrument(id) {
+      mutate((db) => ({ ...db, instruments: db.instruments.filter((item) => item.id !== id) }));
+    },
+
+    recalcAuto() {
+      const result = recalcAutoTrades(get().db);
+      mutate(() => result.db);
+      return { updated: result.updated, skipped: result.skipped };
+    },
+
+    saveCsvMapping(data) {
+      const now = nowIso();
+      if (data.id) {
+        const mapping: CsvMapping = {
+          id: data.id,
+          name: data.name,
+          columns: data.columns,
+          mode: data.mode,
+          filledStatus: data.filledStatus,
+          delimiter: data.delimiter,
+          createdAt: get().db.csvMappings.find((m) => m.id === data.id)?.createdAt ?? now,
+          updatedAt: now,
+        };
+        mutate((db) => ({
+          ...db,
+          csvMappings: db.csvMappings.map((m) => (m.id === mapping.id ? mapping : m)),
+        }));
+        return mapping;
+      }
+      const mapping: CsvMapping = {
+        id: uid('map'),
+        name: data.name,
+        columns: data.columns,
+        mode: data.mode,
+        filledStatus: data.filledStatus,
+        delimiter: data.delimiter,
+        createdAt: now,
+        updatedAt: now,
+      };
+      mutate((db) => ({ ...db, csvMappings: [...db.csvMappings, mapping] }));
+      return mapping;
+    },
+
+    deleteCsvMapping(id) {
+      mutate((db) => ({ ...db, csvMappings: db.csvMappings.filter((m) => m.id !== id) }));
+    },
+
     replaceDb(db) {
-      const merged: Database = { ...EMPTY_DB, ...db };
+      const merged: Database = migrateDb({ ...EMPTY_DB, ...db });
       set({ db: merged, activeAccountId: null });
       scheduleSave(merged);
     },

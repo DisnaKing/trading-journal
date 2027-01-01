@@ -279,5 +279,7 @@ export function seedDemoData(db: Database): Database {
     trades: [...db.trades, ...liveTrades, ...backtestTrades],
     backtests: [...db.backtests, backtest],
     journals: [...db.journals, ...journals],
+    instruments: db.instruments ?? [],
+    csvMappings: db.csvMappings ?? [],
   };
 }

@@ -323,10 +323,10 @@ function AccountForm({
             <NumberInput kind="amount" value={form.initialBalance} onChange={(v) => set('initialBalance', v ?? 0)} />
           </Field>
           <Field
-            label="Estrategia"
+            label="Estrategia por defecto"
             hint={
               strategies.length
-                ? 'Sus pasos te saldrán al guardar cada operación'
+                ? 'Se propone al registrar una operación; en cada trade puedes elegir otra'
                 : 'Defínelas en la sección Estrategias'
             }
           >

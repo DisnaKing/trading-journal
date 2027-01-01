@@ -8,6 +8,7 @@ import {
   Target,
   TrendingUp,
   Wallet,
+  Layers,
 } from 'lucide-react';
 import type { View } from '../store';
 import { useStore } from '../store';
@@ -18,6 +19,7 @@ const ITEMS: { view: View['name']; label: string; icon: typeof Wallet; group: st
   { view: 'stats', label: 'Estadísticas', icon: ChartColumn, group: 'Operativa' },
   { view: 'accounts', label: 'Cuentas', icon: Wallet, group: 'Gestión' },
   { view: 'strategies', label: 'Estrategias', icon: Target, group: 'Gestión' },
+  { view: 'instruments', label: 'Instrumentos', icon: Layers, group: 'Gestión' },
   { view: 'backtests', label: 'Backtesting', icon: FlaskConical, group: 'Gestión' },
   { view: 'journals', label: 'Diario', icon: NotebookPen, group: 'Gestión' },
   { view: 'settings', label: 'Ajustes', icon: SettingsIcon, group: 'Gestión' },
@@ -35,6 +37,7 @@ export function Sidebar() {
     ).length,
     accounts: db.accounts.length,
     strategies: db.strategies.length,
+    instruments: db.instruments.length,
     backtests: db.backtests.length,
     journals: db.journals.length,
   };

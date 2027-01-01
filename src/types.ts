@@ -68,7 +68,10 @@ export interface Account {
   initialBalance: number;
   kind: AccountKind;
   color: string;
-  /** La estrategia que se opera en esta cuenta. Una sola. */
+  /**
+   * Estrategia por defecto al registrar una operación en esta cuenta.
+   * Cada operación puede elegir otra: una cuenta puede operar varias.
+   */
   strategyId: string | null;
   /** Solo informativo, para cuentas de fondeo. */
   profitTarget?: number | null;
@@ -101,6 +104,15 @@ export interface Trade {
   fees: number;
   /** Riesgo asumido en dinero; permite calcular el multiplo de R. */
   riskAmount: number | null;
+  /**
+   * true si el resultado lo escribió el usuario (o venía del broker) y no
+   * debe recalcularse al cambiar el multiplicador del instrumento.
+   */
+  pnlManual?: boolean;
+  /** true si el riesgo lo escribió el usuario y no debe recalcularse desde el stop. */
+  riskManual?: boolean;
+  /** Huella de una importación CSV, para no duplicar la misma operación. */
+  importKey?: string | null;
 
   /** Nombre de la estrategia. Se guarda siempre, aunque no venga de una definida. */
   strategy: string;
@@ -187,6 +199,64 @@ export interface Settings {
   activeAccountId: string | null;
 }
 
+/** Cómo se convierte un movimiento de precio en dinero. */
+export type InstrumentKind = 'future' | 'forex' | 'metal' | 'other';
+export type PnlMode = 'fixed' | 'divide-by-price';
+
+/**
+ * Ficha editable de un instrumento. `pointValue` es el dinero que vale un
+ * movimiento de 1.0 en el precio, por 1 unidad de cantidad (1 contrato o 1 lote).
+ * NQ: 20. EURUSD con lotes: 100000. USDJPY: 100000 y se divide por el precio.
+ */
+export interface Instrument {
+  id: string;
+  symbol: string;
+  name: string;
+  kind: InstrumentKind;
+  tickSize: number;
+  pointValue: number;
+  pnlMode: PnlMode;
+  /** Etiqueta de la cantidad: contratos, lotes… */
+  quantityUnit: string;
+  aliases: string[];
+}
+
+/** Campos internos a los que se puede asignar una columna del CSV. */
+export type CsvField =
+  | 'symbol'
+  | 'side'
+  | 'quantity'
+  | 'price'
+  | 'fillPrice'
+  | 'entryPrice'
+  | 'exitPrice'
+  | 'status'
+  | 'commission'
+  | 'time'
+  | 'closeTime'
+  | 'orderId'
+  | 'pnl'
+  | 'stopLoss'
+  | 'takeProfit';
+
+export type CsvImportMode = 'executions' | 'trades';
+
+/** Mapeo de columnas guardado por el usuario. */
+export interface CsvMapping {
+  id: string;
+  name: string;
+  /** Nombre de columna del CSV para cada campo interno. Vacío = no mapeado. */
+  columns: Partial<Record<CsvField, string>>;
+  mode: CsvImportMode;
+  /** Si está definido, solo se importan filas cuyo estado coincida (sin distinguir mayúsculas). */
+  filledStatus: string | null;
+  delimiter: ',' | ';' | '\t' | 'auto';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const DB_VERSION = 2;
+
 export interface Database {
   version: number;
   accounts: Account[];
@@ -194,6 +264,8 @@ export interface Database {
   trades: Trade[];
   backtests: Backtest[];
   journals: Journal[];
+  instruments: Instrument[];
+  csvMappings: CsvMapping[];
   settings: Settings;
 }
 

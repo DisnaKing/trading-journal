@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, CircleAlert, Target, Trash2, Zap } from 'lucide-react';
 import type { Account, Currency, Direction, MarketSession, Trade } from '../types';
-import { computePnl } from '../lib/calc';
-import { gradeClass, plannedRiskReward } from '../lib/discipline';
+import { computePnl, computeRisk } from '../lib/calc';
+import { gradeClass, plannedRiskReward, warningsForSave } from '../lib/discipline';
 import { money, number as fmtNumber } from '../lib/format';
 import { nowLocalInput } from '../lib/id';
+import { findInstrument, multiplierForTrade } from '../lib/instruments';
 import { storage } from '../lib/storage';
 import { useStore } from '../store';
 import { closesBeforeOpening, tradeWarnings } from '../lib/validate';
@@ -19,7 +20,7 @@ const SESSIONS: { value: MarketSession; label: string }[] = [
   { value: 'otra', label: 'Otra' },
 ];
 
-function emptyDraft(accountId: string | null, backtestId: string | null): TradeDraft {
+function emptyDraft(accountId: string | null, backtestId: string | null, strategyId: string | null): TradeDraft {
   return {
     accountId,
     backtestId,
@@ -35,8 +36,11 @@ function emptyDraft(accountId: string | null, backtestId: string | null): TradeD
     pnl: 0,
     fees: 0,
     riskAmount: null,
+    pnlManual: false,
+    riskManual: false,
+    importKey: null,
     strategy: '',
-    strategyId: null,
+    strategyId,
     stepsFollowed: [],
     stepsTotal: 0,
     session: 'londres',
@@ -72,23 +76,29 @@ export function TradeForm({
   onDelete?: () => void;
   onClose: () => void;
 }) {
+  const strategies = useStore((s) => s.db.strategies);
+  const instruments = useStore((s) => s.db.instruments);
+  const allTrades = useStore((s) => s.db.trades);
+  const initialAccount = accounts.find((a) => a.id === accountId);
+
   const [draft, setDraft] = useState<TradeDraft>(() =>
-    trade ? { ...trade } : emptyDraft(accountId, backtestId)
+    trade ? { ...trade } : emptyDraft(accountId, backtestId, initialAccount?.strategyId ?? null)
   );
   // En una operación nueva el resultado se recalcula solo a partir de los
   // precios; al editar una ya guardada se respeta lo que hubiera, para no
   // pisar un importe que venga del broker.
-  const [pnlManual, setPnlManual] = useState(() => Boolean(trade));
+  const [pnlManual, setPnlManual] = useState(() => Boolean(trade?.pnlManual ?? trade));
+  const [riskManual, setRiskManual] = useState(() => Boolean(trade?.riskManual ?? (trade && trade.riskAmount !== null)));
   const [stillOpen, setStillOpen] = useState(() => (trade ? !trade.closedAt : false));
   const [zoom, setZoom] = useState<string | null>(null);
 
-  // La estrategia sale de la cuenta: una cuenta, una estrategia.
-  const strategies = useStore((s) => s.db.strategies);
   const account = accounts.find((a) => a.id === draft.accountId);
-  const strategy = strategies.find((s) => s.id === account?.strategyId) ?? null;
+  const strategy = strategies.find((s) => s.id === draft.strategyId) ?? null;
   const steps = strategy?.steps ?? [];
+  const instrument = findInstrument(instruments, draft.symbol);
+  const pnlMultiplier = multiplierForTrade(instruments, draft, draft.exitPrice ?? draft.entryPrice);
+  const riskMultiplier = multiplierForTrade(instruments, draft, draft.entryPrice);
 
-  // Si se cambia de cuenta, el plan que se estaba marcando ya no vale.
   const lastStrategyId = useRef(strategy?.id ?? null);
   useEffect(() => {
     const current = strategy?.id ?? null;
@@ -124,29 +134,39 @@ export function TradeForm({
   const computed = useMemo(
     () =>
       canCompute
-        ? Number(computePnl(draft.direction, draft.entryPrice, draft.exitPrice as number, draft.quantity, draft.fees).toFixed(2))
+        ? Number(
+            computePnl(
+              draft.direction,
+              draft.entryPrice,
+              draft.exitPrice as number,
+              draft.quantity,
+              draft.fees,
+              pnlMultiplier
+            ).toFixed(2)
+          )
         : null,
-    [canCompute, draft.direction, draft.entryPrice, draft.exitPrice, draft.quantity, draft.fees]
+    [canCompute, draft.direction, draft.entryPrice, draft.exitPrice, draft.quantity, draft.fees, pnlMultiplier]
   );
 
   useEffect(() => {
     if (!pnlManual && !stillOpen && computed !== null) {
-      setDraft((d) => (d.pnl === computed ? d : { ...d, pnl: computed }));
+      setDraft((d) => (d.pnl === computed ? d : { ...d, pnl: computed, pnlManual: false }));
     }
   }, [computed, pnlManual, stillOpen]);
 
-  // Riesgo sugerido a partir del stop, si el usuario aun no lo ha puesto.
   const riskFromStop =
     draft.stopLoss !== null && draft.entryPrice
-      ? Math.abs(draft.entryPrice - draft.stopLoss) * draft.quantity
+      ? Number(computeRisk(draft.entryPrice, draft.stopLoss, draft.quantity, riskMultiplier).toFixed(2))
       : null;
+
+  useEffect(() => {
+    if (!riskManual && riskFromStop !== null) {
+      setDraft((d) => (d.riskAmount === riskFromStop ? d : { ...d, riskAmount: riskFromStop, riskManual: false }));
+    }
+  }, [riskFromStop, riskManual]);
 
   const r = draft.riskAmount && draft.riskAmount > 0 ? draft.pnl / draft.riskAmount : null;
 
-  /* Avisos en vivo: se comparan los números de la operación con los
-     límites de la estrategia mientras se rellena el formulario, para
-     que se vea antes de guardar y no una semana después. */
-  const allTrades = useStore((s) => s.db.trades);
   const accountBalance = useMemo(() => {
     if (!account) return 0;
     const realized = allTrades
@@ -156,10 +176,14 @@ export function TradeForm({
   }, [account, allTrades, trade?.id]);
 
   const { hasInvalid, Provider } = useNumberValidity();
-  // Al pulsar una calculadora se remonta su campo: rehace el texto aunque el valor no cambie.
   const [pnlKey, setPnlKey] = useState(0);
   const [riskKey, setRiskKey] = useState(0);
   const warnings: string[] = tradeWarnings({ ...draft, stillOpen });
+  if (!instrument && draft.symbol.trim()) {
+    warnings.push(
+      `No hay ficha de ${draft.symbol.trim()} en el catálogo: el resultado se calcula sin multiplicador. Añádelo en Instrumentos.`
+    );
+  }
   if (strategy) {
     const { risk } = strategy;
     if (risk.maxRiskPerTradePct !== null && draft.riskAmount !== null && accountBalance > 0) {
@@ -189,12 +213,11 @@ export function TradeForm({
     !hasInvalid &&
     !closesBeforeOpening({ ...draft, stillOpen });
 
-  const submit = () => {
+  const submit = async () => {
     if (!valid) return;
-    onSave({
+    const payload: TradeDraft = {
       ...draft,
       symbol: draft.symbol.trim().toUpperCase(),
-      // Con estrategia asignada manda ella; si no, el texto libre.
       strategy: strategy ? strategy.name : draft.strategy.trim(),
       strategyId: strategy?.id ?? null,
       stepsFollowed: strategy ? followed : [],
@@ -202,8 +225,38 @@ export function TradeForm({
       closedAt: stillOpen ? null : draft.closedAt || draft.openedAt,
       pnl: stillOpen ? 0 : draft.pnl,
       exitPrice: stillOpen ? null : draft.exitPrice,
-    });
+      pnlManual,
+      riskManual,
+      riskAmount:
+        draft.riskAmount ??
+        (draft.stopLoss !== null && draft.entryPrice
+          ? Number(computeRisk(draft.entryPrice, draft.stopLoss, draft.quantity, riskMultiplier).toFixed(2))
+          : null),
+    };
+
+    if (!backtestId) {
+      const limitWarnings = warningsForSave(
+        { ...payload, id: trade?.id ?? '' },
+        allTrades,
+        strategies,
+        account ?? null
+      );
+      if (limitWarnings.length) {
+        const ok = await storage.confirm({
+          title: 'Límites de la jornada',
+          message: 'Esta operación incumple algún límite de tu plan.',
+          detail: limitWarnings.map((w) => w.message).join('\n'),
+          confirmLabel: 'Guardar igualmente',
+        });
+        if (!ok) return;
+      }
+    }
+
+    onSave(payload);
   };
+
+  const catalogSymbols = [...new Set([...instruments.map((i) => i.symbol), ...knownSymbols])].sort();
+  const activeStrategies = strategies.filter((s) => !s.archived || s.id === draft.strategyId);
 
   return (
     <Provider>
@@ -231,7 +284,7 @@ export function TradeForm({
             <button className="btn" onClick={onClose}>
               Cancelar
             </button>
-            <button className="btn btn-primary" onClick={submit} disabled={!valid}>
+            <button className="btn btn-primary" onClick={() => void submit()} disabled={!valid}>
               {trade ? 'Guardar cambios' : 'Añadir operación'}
             </button>
           </>
@@ -239,17 +292,24 @@ export function TradeForm({
       >
         <div className="form-section">
           <div className="form-grid">
-            <Field label="Símbolo">
+            <Field
+              label="Símbolo"
+              hint={
+                instrument
+                  ? `${instrument.name}: ${fmtNumber(instrument.pointValue, 2)} por punto · tick ${instrument.tickSize}`
+                  : 'Elige un instrumento del catálogo para aplicar el multiplicador'
+              }
+            >
               <input
                 className="input"
                 list="symbol-list"
                 autoFocus
-                placeholder="EURUSD, NQ, AAPL…"
+                placeholder="NQ, MNQ, EURUSD…"
                 value={draft.symbol}
                 onChange={(e) => set('symbol', e.target.value.toUpperCase())}
               />
               <datalist id="symbol-list">
-                {knownSymbols.map((s) => (
+                {catalogSymbols.map((s) => (
                   <option key={s} value={s} />
                 ))}
               </datalist>
@@ -271,11 +331,19 @@ export function TradeForm({
                 <select
                   className="select"
                   value={draft.accountId ?? ''}
-                  onChange={(e) => set('accountId', e.target.value || null)}
+                  onChange={(e) => {
+                    const nextId = e.target.value || null;
+                    const nextAccount = accounts.find((a) => a.id === nextId);
+                    setDraft((d) => ({
+                      ...d,
+                      accountId: nextId,
+                      strategyId: d.strategyId ?? nextAccount?.strategyId ?? null,
+                    }));
+                  }}
                 >
-                  {accounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {account.name}
+                  {accounts.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
                     </option>
                   ))}
                 </select>
@@ -318,7 +386,7 @@ export function TradeForm({
                 onChange={(e) => set('closedAt', e.target.value)}
               />
             </Field>
-            <Field label="Tamaño / contratos">
+            <Field label={instrument ? `Tamaño / ${instrument.quantityUnit}` : 'Tamaño / contratos'}>
               <NumberInput kind="amount" value={draft.quantity} onChange={(v) => set('quantity', v ?? 0)} placeholder="1" />
             </Field>
             <Field label="Comisiones">
@@ -365,7 +433,7 @@ export function TradeForm({
                   value={stillOpen ? 0 : draft.pnl}
                   onChange={(v) => {
                     setPnlManual(true);
-                    set('pnl', v ?? 0);
+                    setDraft((d) => ({ ...d, pnl: v ?? 0, pnlManual: true }));
                   }}
                 />
                 {computed !== null && (
@@ -375,7 +443,7 @@ export function TradeForm({
                     onClick={() => {
                       setPnlManual(false);
                       setPnlKey((k) => k + 1);
-                      set('pnl', computed);
+                      setDraft((d) => ({ ...d, pnl: computed, pnlManual: false }));
                     }}
                   >
                     <Calculator size={15} />
@@ -393,14 +461,23 @@ export function TradeForm({
               }
             >
               <div className="row" style={{ gap: 6 }}>
-                <NumberInput key={riskKey} kind="amount" value={draft.riskAmount} onChange={(v) => set('riskAmount', v)} />
+                <NumberInput
+                  key={riskKey}
+                  kind="amount"
+                  value={draft.riskAmount}
+                  onChange={(v) => {
+                    setRiskManual(true);
+                    setDraft((d) => ({ ...d, riskAmount: v, riskManual: true }));
+                  }}
+                />
                 {riskFromStop !== null && (
                   <button
                     className="btn btn-icon"
                     title="Usar el riesgo del stop"
                     onClick={() => {
+                      setRiskManual(false);
                       setRiskKey((k) => k + 1);
-                      set('riskAmount', Number(riskFromStop.toFixed(2)));
+                      setDraft((d) => ({ ...d, riskAmount: riskFromStop, riskManual: false }));
                     }}
                   >
                     <Calculator size={15} />
@@ -452,7 +529,6 @@ export function TradeForm({
           </div>
         )}
 
-        {/* --------------------- Plan de la estrategia --------------------- */}
         {strategy && steps.length > 0 && (
           <div className="form-section">
             <div className="row">
@@ -528,18 +604,38 @@ export function TradeForm({
         <div className="form-section">
           <span className="form-section-title">Contexto</span>
           <div className="form-grid">
-            {strategy ? (
-              <Field label="Estrategia" hint="Viene de la cuenta seleccionada">
-                <div
-                  className="input row"
-                  style={{ background: 'var(--surface-3)', gap: 8, fontWeight: 600 }}
+            <Field
+              label="Estrategia"
+              hint={
+                account?.strategyId
+                  ? 'Por defecto, la de la cuenta. Puedes elegir otra en esta operación.'
+                  : 'Opcional: así se comprueban los pasos y los límites del plan'
+              }
+            >
+              {activeStrategies.length > 0 ? (
+                <select
+                  className="select"
+                  value={draft.strategyId ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value || null;
+                    const chosen = strategies.find((s) => s.id === id);
+                    setDraft((d) => ({
+                      ...d,
+                      strategyId: id,
+                      strategy: chosen?.name ?? '',
+                      stepsFollowed: [],
+                      stepsTotal: chosen?.steps.length ?? 0,
+                    }));
+                  }}
                 >
-                  <span className="dot" style={{ background: strategy.color }} />
-                  {strategy.name}
-                </div>
-              </Field>
-            ) : (
-              <Field label="Estrategia / setup">
+                  <option value="">Sin estrategia definida</option>
+                  {activeStrategies.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
                 <input
                   className="input"
                   list="strategy-list"
@@ -547,13 +643,13 @@ export function TradeForm({
                   value={draft.strategy}
                   onChange={(e) => set('strategy', e.target.value)}
                 />
-                <datalist id="strategy-list">
-                  {knownStrategies.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-              </Field>
-            )}
+              )}
+              <datalist id="strategy-list">
+                {knownStrategies.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </Field>
             <Field label="Etiquetas">
               <TagInput tags={draft.tags} onChange={(tags) => set('tags', tags)} suggestions={knownTags} />
             </Field>

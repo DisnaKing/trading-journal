@@ -51,18 +51,21 @@ export function Strategies() {
             <StrategyCard
               key={strategy.id}
               strategy={strategy}
-              accountNames={accounts.filter((a) => a.strategyId === strategy.id).map((a) => a.name)}
+              accountNames={accounts
+                .filter((a) => a.strategyId === strategy.id || trades.some((t) => t.accountId === a.id && t.strategyId === strategy.id))
+                .map((a) => a.name)}
               initialBalance={accounts
-                .filter((a) => a.strategyId === strategy.id)
+                .filter((a) => a.strategyId === strategy.id || trades.some((t) => t.accountId === a.id && t.strategyId === strategy.id))
                 .reduce((sum, a) => sum + a.initialBalance, 0)}
               trades={trades}
               onEdit={() => setEditing(strategy)}
               onDelete={async () => {
                 const used = accounts.filter((a) => a.strategyId === strategy.id).length;
+                const usedTrades = trades.filter((t) => t.strategyId === strategy.id).length;
                 const ok = await storage.confirm({
                   message: `¿Eliminar la estrategia "${strategy.name}"?`,
-                  detail: used
-                    ? `${used} cuenta(s) se quedarán sin estrategia asignada. Las operaciones ya registradas conservan su porcentaje de seguimiento.`
+                  detail: used || usedTrades
+                    ? `${used} cuenta(s) se quedarán sin estrategia por defecto. Las ${usedTrades} operaciones ya registradas conservan su porcentaje de seguimiento.`
                     : 'Las operaciones ya registradas conservan su porcentaje de seguimiento.',
                 });
                 if (ok) deleteStrategy(strategy.id);
