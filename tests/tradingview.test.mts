@@ -1,9 +1,143 @@
-Symbol,Trade number,Type,Date and time,Order ID,Signal,Price,Size (qty),Size (value),Net PnL EUR,Return %,Commission EUR,Cumulative PnL EUR,Cumulative PnL %
-OANDA:EURUSD,1,Exit short,"Mar 4, 2026, 16:40",7101,7101,1.07810,2500,2500,7.12,0.28,0,7.12,0.09
-OANDA:EURUSD,1,Entry short,"Mar 3, 2026, 10:15",7102,7102,1.08125,2500,2500,7.12,0.28,0,7.12,0.09
-FX_IDC:EURUSD,2,Exit long,"Mar 10, 2026, 11:05",7103,7103,1.08915,12500,12500.00000000001,-36.50,-0.46,0,-29.38,-0.37
-FX_IDC:EURUSD,2,Entry long,"Mar 10, 2026, 08:20",7104,7104,1.09240,12500,12500.00000000001,-36.50,-0.46,0,-29.38,-0.37
-FX_IDC:EURUSD,3,Exit short,"Mar 13, 2026, 09:22",7105,7105,1.08595,3750,3750,2.48,0.07,0,-26.90,-0.34
-FX_IDC:EURUSD,3,Entry short,"Mar 12, 2026, 14:05",7106,7106,1.08670,3750,3750,2.48,0.07,0,-26.90,-0.34
-FX_IDC:EURUSD,4,Exit short,"Mar 19, 2026, 13:18",7107,7107,1.09320,5100,5100,5.91,0.12,0,-20.99,-0.26
-FX_IDC:EURUSD,4,Entry short,"Mar 18, 2026, 07:30",7108,7108,1.09455,5100,5100,5.91,0.12,0,-20.99,-0.26
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defaultInstruments } from '../src/lib/instruments.ts';
+import { detectTradingViewFormat, importTradingViewCsv, parseBalanceHistory } from '../src/lib/tradingview.ts';
+import { parseCsv, parseCsvTime } from '../src/lib/csv.ts';
+import { proposedToDraft } from '../src/lib/csv.ts';
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/tradingview');
+const read = (name: string) => readFileSync(join(dir, name), 'utf8');
+const catalog = defaultInstruments((p) => `${p}_tv`);
+
+const orders = read('order-history.csv');
+const trades = read('trade-list.csv');
+const balance = read('balance-history.csv');
+const log = read('account-log.csv');
+
+test('detecta los cuatro formatos de TradingView por encabezados', () => {
+  assert.equal(detectTradingViewFormat(parseCsv(orders).headers), 'order-history');
+  assert.equal(detectTradingViewFormat(parseCsv(trades).headers), 'trade-list');
+  assert.equal(detectTradingViewFormat(parseCsv(balance).headers), 'balance-history');
+  assert.equal(detectTradingViewFormat(parseCsv(log).headers), 'account-log');
+});
+
+test('parsea fechas del listado de operaciones', () => {
+  assert.equal(parseCsvTime('Mar 4, 2026, 16:40'), '2026-03-04T16:40');
+  assert.equal(parseCsvTime('Mar 19, 2026, 13:18'), '2026-03-19T13:18');
+});
+
+test('historial de órdenes: solo Filled, agrupa y normaliza FX_IDC/OANDA a EURUSD', () => {
+  const result = importTradingViewCsv({
+    mainText: orders,
+    instruments: catalog,
+    existing: [],
+    accountCurrency: 'EUR',
+  });
+  assert.equal(result.format, 'order-history');
+  assert.equal(result.trades.length, 4);
+  assert.ok(result.skipped.length > 0);
+  assert.ok(result.trades.every((t) => t.symbol === 'EURUSD'));
+  const last = result.trades.find((t) => t.closedAt === '2026-03-19T13:18')!;
+  assert.equal(last.direction, 'short');
+  assert.equal(last.entryPrice, 1.09455);
+  assert.equal(last.exitPrice, 1.0932);
+  assert.ok(Math.abs(last.quantity - 5100 / 100_000) < 1e-10);
+});
+
+test('historial de órdenes + balance: PnL realizado en EUR', () => {
+  const result = importTradingViewCsv({
+    mainText: orders,
+    balanceText: balance,
+    instruments: catalog,
+    existing: [],
+    accountCurrency: 'EUR',
+  });
+  const pnls = result.trades.map((t) => t.pnl).sort((a, b) => a - b);
+  assert.deepEqual(pnls, [-36.5, 2.48, 5.91, 7.12]);
+  assert.ok(result.trades.every((t) => t.pnlManual));
+});
+
+test('listado de operaciones empareja Entry/Exit por Trade number y usa Net PnL EUR', () => {
+  const result = importTradingViewCsv({
+    mainText: trades,
+    instruments: catalog,
+    existing: [],
+    accountCurrency: 'EUR',
+  });
+  assert.equal(result.format, 'trade-list');
+  assert.equal(result.trades.length, 4);
+  const first = result.trades.find((t) => t.openedAt === '2026-03-03T10:15')!;
+  assert.equal(first.direction, 'short');
+  assert.equal(first.entryPrice, 1.08125);
+  assert.equal(first.exitPrice, 1.0781);
+  assert.equal(first.pnl, 7.12);
+  assert.equal(first.closedAt, '2026-03-04T16:40');
+});
+
+test('reimportar el mismo listado marca duplicados; órdenes y listado también cruzan', () => {
+  const first = importTradingViewCsv({
+    mainText: trades,
+    instruments: catalog,
+    existing: [],
+    accountCurrency: 'EUR',
+  });
+  const stored = first.trades.map((t, i) => ({
+    ...proposedToDraft(t, 'acc', null),
+    id: `t${i}`,
+    createdAt: '',
+    updatedAt: '',
+  }));
+  const again = importTradingViewCsv({
+    mainText: trades,
+    instruments: catalog,
+    existing: stored,
+    accountCurrency: 'EUR',
+  });
+  assert.ok(again.trades.every((t) => t.duplicate));
+
+  const fromOrders = importTradingViewCsv({
+    mainText: orders,
+    balanceText: balance,
+    instruments: catalog,
+    existing: stored,
+    accountCurrency: 'EUR',
+  });
+  assert.ok(fromOrders.trades.every((t) => t.duplicate));
+});
+
+test('el registro de cuenta no genera operaciones', () => {
+  const result = importTradingViewCsv({
+    mainText: log,
+    instruments: catalog,
+    existing: [],
+    accountCurrency: 'EUR',
+  });
+  assert.equal(result.format, 'account-log');
+  assert.equal(result.trades.length, 0);
+  assert.ok(result.warnings[0].includes('registro de cuenta'));
+});
+
+test('el historial de balance extrae cierres con rate', () => {
+  const closes = parseBalanceHistory(parseCsv(balance));
+  assert.equal(closes.length, 4);
+  assert.equal(closes[0].currency, 'EUR');
+  assert.ok(closes[0].rate && closes[0].rate < 1);
+});
+
+test('los futuros en el importador genérico siguen en contratos, no en unidades', () => {
+  const csv = ['Symbol,Side,Quantity,Fill price,Status,Closing time', 'NQ,Buy,1,18000,Filled,2026-03-10 15:30:00', 'NQ,Sell,1,18010,Filled,2026-03-10 16:00:00'].join(
+    '\n'
+  );
+  // El preset de órdenes de TradingView también vale para futuros en USD.
+  const result = importTradingViewCsv({
+    mainText: csv,
+    instruments: catalog,
+    existing: [],
+    accountCurrency: 'USD',
+  });
+  assert.equal(result.trades[0].quantity, 1);
+  assert.equal(result.trades[0].pnl, 200);
+});
