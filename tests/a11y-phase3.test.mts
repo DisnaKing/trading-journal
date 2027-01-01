@@ -32,6 +32,12 @@ test('el calendario es una rejilla navegable y los dias de otro mes no se atenua
   assert.match(calendar, /PageDown/);
   assert.match(calendar, /className="sr-only">\{description\}/);
   assert.match(calendar, /fuera de este mes/);
+  assert.match(calendar, /shift\(-1, true\)/);
+  assert.match(calendar, /shift\(1, true\)/);
+  assert.match(calendar, /if \(!node\) return;/);
+  assert.doesNotMatch(calendar, /onSelectDay\(next\)/);
+  assert.doesNotMatch(calendar, /useMemo\(\(\) => weeks, \[weeks\]\)/);
+  assert.match(calendar, /const monthDays = useMemo/);
   assert.doesNotMatch(css, /\.cal-cell\.out \{\s*opacity:/);
 });
 

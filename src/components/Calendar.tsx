@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Currency } from '../types';
 import { type DayStat, monthGrid, sumDays } from '../lib/calc';
+import { equivalentDay, moveMonthDay } from '../lib/calendarNav';
 import { longDate, money, moneyShort, monthName, percent, WEEKDAYS } from '../lib/format';
 
 function dayDescription(day: string, year: number, stat: DayStat | undefined, currency: Currency, inMonth: boolean) {
@@ -62,80 +63,61 @@ export function Calendar({
   onSelectDay: (day: string) => void;
   onMonthChange: (year: number, month: number) => void;
 }) {
-  const cells = monthGrid(year, month);
+  const cells = useMemo(() => monthGrid(year, month), [year, month]);
   // La rejilla trae siempre 6 semanas; las que no tocan el mes no se pintan.
-  const weeks = Array.from({ length: 6 }, (_, i) => cells.slice(i * 7, i * 7 + 7)).filter((week) =>
-    week.some((cell) => cell.inMonth)
+  const weeks = useMemo(
+    () =>
+      Array.from({ length: 6 }, (_, i) => cells.slice(i * 7, i * 7 + 7)).filter((week) => week.some((cell) => cell.inMonth)),
+    [cells]
   );
 
-  const monthDays = cells.filter((c) => c.inMonth).map((c) => c.day);
+  const monthDays = useMemo(() => cells.filter((cell) => cell.inMonth).map((cell) => cell.day), [cells]);
   const monthTotal = sumDays(stats, monthDays);
   const today = new Date();
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const [activeDay, setActiveDay] = useState(() => (monthDays.includes(todayKey) ? todayKey : monthDays[0]));
+  const focusedDay = monthDays.includes(activeDay) ? activeDay : equivalentDay(activeDay, year, month);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const pendingFocus = useRef(false);
 
   useEffect(() => {
-    if (!monthDays.includes(activeDay)) {
-      setActiveDay(monthDays.includes(todayKey) ? todayKey : monthDays[0]);
-    }
-  }, [activeDay, monthDays, todayKey]);
+    if (focusedDay !== activeDay) setActiveDay(focusedDay);
+  }, [activeDay, focusedDay]);
 
   useEffect(() => {
     if (!pendingFocus.current) return;
+    const node = gridRef.current?.querySelector<HTMLElement>(`[data-day="${focusedDay}"]`);
+    // El mes nuevo aun no esta pintado: no consumir el foco pendiente.
+    if (!node) return;
     pendingFocus.current = false;
-    gridRef.current?.querySelector<HTMLElement>(`[data-day="${activeDay}"]`)?.focus();
-  }, [activeDay, year, month]);
+    node.focus();
+  }, [focusedDay, year, month]);
 
-  const shift = (delta: number) => {
+  const shift = (delta: number, restoreDayFocus = false) => {
     const date = new Date(year, month + delta, 1);
-    pendingFocus.current = true;
+    if (restoreDayFocus) pendingFocus.current = true;
     onMonthChange(date.getFullYear(), date.getMonth());
   };
 
-  const moveActive = (next: string | undefined) => {
-    if (!next) return;
+  const moveActive = (next: string | null) => {
+    if (!next || next === focusedDay) return;
     pendingFocus.current = true;
     setActiveDay(next);
-    onSelectDay(next);
   };
 
   const onGridKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = monthDays.indexOf(activeDay);
-    if (index < 0) return;
-    if (event.key === 'ArrowRight') {
+    const next = moveMonthDay(monthDays, focusedDay, event.key, year, month);
+    if (next) {
       event.preventDefault();
-      moveActive(monthDays[Math.min(monthDays.length - 1, index + 1)]);
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      moveActive(monthDays[Math.max(0, index - 1)]);
-    } else if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      moveActive(monthDays[Math.min(monthDays.length - 1, index + 7)]);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      moveActive(monthDays[Math.max(0, index - 7)]);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      const date = new Date(year, month, Number(activeDay.slice(8)));
-      const weekday = (date.getDay() + 6) % 7;
-      moveActive(monthDays[Math.max(0, index - weekday)]);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      const date = new Date(year, month, Number(activeDay.slice(8)));
-      const weekday = (date.getDay() + 6) % 7;
-      moveActive(monthDays[Math.min(monthDays.length - 1, index + (6 - weekday))]);
+      moveActive(next);
     } else if (event.key === 'PageUp') {
       event.preventDefault();
-      shift(-1);
+      shift(-1, true);
     } else if (event.key === 'PageDown') {
       event.preventDefault();
-      shift(1);
+      shift(1, true);
     }
   };
-
-  const visibleWeeks = useMemo(() => weeks, [weeks]);
 
   return (
     <div className="card">
@@ -189,7 +171,7 @@ export function Calendar({
           </div>
         </div>
 
-        {visibleWeeks.map((week, weekIndex) => {
+        {weeks.map((week, weekIndex) => {
           const weekTotal = sumDays(stats, week.filter((c) => c.inMonth).map((c) => c.day));
           return (
             <div role="row" className="cal-row" key={weekIndex}>
@@ -215,8 +197,9 @@ export function Calendar({
                     type="button"
                     role="gridcell"
                     data-day={cell.day}
-                    tabIndex={cell.day === activeDay ? 0 : -1}
+                    tabIndex={cell.day === focusedDay ? 0 : -1}
                     className={classes.join(' ')}
+                    onFocus={() => setActiveDay(cell.day)}
                     onClick={() => {
                       setActiveDay(cell.day);
                       onSelectDay(cell.day);
