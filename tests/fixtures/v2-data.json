@@ -1,0 +1,103 @@
+{
+  "version": 2,
+  "accounts": [
+    {
+      "id": "acc_v2",
+      "name": "Cuenta v2",
+      "broker": "Demo",
+      "currency": "USD",
+      "initialBalance": 50000,
+      "kind": "fondeo",
+      "color": "#3d9bff",
+      "strategyId": "str_v2",
+      "profitTarget": 3000,
+      "maxDrawdown": 2000,
+      "archived": false,
+      "createdAt": "2026-04-01T10:00:00.000Z"
+    }
+  ],
+  "strategies": [
+    {
+      "id": "str_v2",
+      "name": "Ruptura",
+      "description": "",
+      "markets": "NQ",
+      "timeframe": "5m",
+      "steps": [],
+      "risk": {
+        "maxRiskPerTradePct": 1,
+        "maxRiskPerTradeAmount": null,
+        "minRiskReward": 2,
+        "maxTradesPerDay": 3,
+        "maxDailyLossPct": 3,
+        "maxConsecutiveLosses": 2
+      },
+      "color": "#39ff14",
+      "archived": false,
+      "createdAt": "2026-04-01T10:00:00.000Z",
+      "updatedAt": "2026-04-01T10:00:00.000Z"
+    }
+  ],
+  "trades": [
+    {
+      "id": "trd_v2_nq",
+      "accountId": "acc_v2",
+      "backtestId": null,
+      "symbol": "NQ",
+      "direction": "long",
+      "openedAt": "2026-04-02T15:30",
+      "closedAt": "2026-04-02T16:00",
+      "quantity": 1,
+      "entryPrice": 18000,
+      "exitPrice": 18010,
+      "stopLoss": 17990,
+      "takeProfit": 18020,
+      "pnl": 200,
+      "fees": 0,
+      "riskAmount": 200,
+      "pnlManual": false,
+      "riskManual": false,
+      "strategy": "Ruptura",
+      "strategyId": "str_v2",
+      "stepsFollowed": [],
+      "stepsTotal": 0,
+      "session": "ny",
+      "tags": ["ruptura"],
+      "execution": 4,
+      "notes": "ya migrada a v2",
+      "images": [],
+      "createdAt": "2026-04-02T16:00:00.000Z",
+      "updatedAt": "2026-04-02T16:00:00.000Z"
+    }
+  ],
+  "backtests": [],
+  "journals": [
+    {
+      "id": "jrn_v2",
+      "title": "Día v2",
+      "date": "2026-04-02",
+      "accountId": "acc_v2",
+      "mood": 4,
+      "tags": [],
+      "blocks": [],
+      "pinned": false,
+      "createdAt": "2026-04-02T18:00:00.000Z",
+      "updatedAt": "2026-04-02T18:00:00.000Z"
+    }
+  ],
+  "instruments": [
+    {
+      "id": "ins_nq",
+      "symbol": "NQ",
+      "name": "Nasdaq 100 E-mini",
+      "kind": "future",
+      "tickSize": 0.25,
+      "pointValue": 20,
+      "pnlMode": "fixed",
+      "quantityUnit": "contratos",
+      "aliases": ["NQ1!"]
+    }
+  ],
+  "csvMappings": [],
+  "settings": { "locale": "es-ES", "activeAccountId": "acc_v2" }
+}

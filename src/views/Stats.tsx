@@ -1,8 +1,20 @@
 import { useMemo } from 'react';
 import { ChartColumn } from 'lucide-react';
 import type { Currency } from '../types';
-import { useLiveTrades } from '../store';
-import { closedTrades, computeMetrics, dailyStats, groupPerformance, rMultiple, weekdayPerformance } from '../lib/calc';
+import { useLiveTrades, useStore } from '../store';
+import {
+  closedTrades,
+  computeMetrics,
+  dailyStats,
+  durationPerformance,
+  groupPerformance,
+  maeMfeReport,
+  mistakeCosts,
+  rMultiple,
+  weekdayPerformance,
+} from '../lib/calc';
+import { missedByStrategy } from '../lib/missed';
+import { multiplierForTrade } from '../lib/instruments';
 import { money, monthName, number as fmtNumber, percent, ratio } from '../lib/format';
 import { BarList, WinRateBar } from '../components/Charts';
 import { Empty } from '../components/ui';
@@ -16,6 +28,9 @@ const SESSION_LABEL: Record<string, string> = {
 
 export function Stats({ currency, initialBalance }: { currency: Currency; initialBalance: number }) {
   const trades = useLiveTrades();
+  const instruments = useStore((s) => s.db.instruments);
+  const missedAll = useStore((s) => s.db.missedTrades);
+  const activeAccountId = useStore((s) => s.activeAccountId);
 
   const closed = useMemo(() => closedTrades(trades), [trades]);
   const metrics = useMemo(() => computeMetrics(trades, initialBalance), [trades, initialBalance]);
@@ -36,6 +51,25 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
     () => groupPerformance(trades, (t) => (t.direction === 'long' ? 'Largos' : 'Cortos')),
     [trades]
   );
+  const byDuration = useMemo(() => durationPerformance(trades), [trades]);
+  const byMistake = useMemo(() => mistakeCosts(trades), [trades]);
+  const byEmotionBefore = useMemo(
+    () => groupPerformance(trades, (t) => t.emotionBefore || ''),
+    [trades]
+  );
+  const byEmotionAfter = useMemo(
+    () => groupPerformance(trades, (t) => t.emotionAfter || ''),
+    [trades]
+  );
+  const maeMfe = useMemo(
+    () => maeMfeReport(trades, (trade) => multiplierForTrade(instruments, trade, trade.entryPrice)),
+    [trades, instruments]
+  );
+  const missed = useMemo(
+    () => missedAll.filter((t) => (activeAccountId ? t.accountId === activeAccountId : Boolean(t.accountId))),
+    [missedAll, activeAccountId]
+  );
+  const missedStats = useMemo(() => missedByStrategy(missed), [missed]);
 
   // Resultado mes a mes, para ver la evolucion a lo largo del año.
   const byMonth = useMemo(() => {
@@ -200,6 +234,87 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
         {byExecution.length > 0 && (
           <Panel title="Resultado según la calidad de ejecución" sub="¿Ganas más cuando sigues tu plan?">
             <BarList rows={byExecution} currency={currency} max={5} />
+          </Panel>
+        )}
+        <Panel title="Por duración" sub="Desde la apertura hasta el cierre">
+          <BarList rows={byDuration} currency={currency} max={6} />
+        </Panel>
+        {byEmotionBefore.length > 0 && (
+          <Panel title="Por emoción antes de entrar">
+            <BarList rows={byEmotionBefore} currency={currency} max={10} />
+          </Panel>
+        )}
+        {byEmotionAfter.length > 0 && (
+          <Panel title="Por emoción después de salir">
+            <BarList rows={byEmotionAfter} currency={currency} max={10} />
+          </Panel>
+        )}
+        {byMistake.length > 0 && (
+          <Panel title="Coste de cada error" sub="Pérdidas de las operaciones marcadas con ese error">
+            <div>
+              {byMistake.map((row) => (
+                <div className="bar-row" key={row.key}>
+                  <span className="label">{row.key}</span>
+                  <span className="bar-track">
+                    <span
+                      className="bar-fill"
+                      style={{
+                        width: `${(row.cost / Math.max(...byMistake.map((m) => m.cost), 1)) * 100}%`,
+                        background: 'var(--red)',
+                      }}
+                    />
+                  </span>
+                  <span className="value neg">{money(row.cost, currency, 0)}</span>
+                  <span className="value faint" style={{ width: 90, fontSize: 11 }}>
+                    {row.trades} ops
+                    {row.avgR !== null ? ` · ${row.avgR.toFixed(2).replace('.', ',')} R` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        )}
+        {(maeMfe.withMae > 0 || maeMfe.withMfe > 0) && (
+          <Panel title="MAE y MFE" sub="Para revisar si el stop y el objetivo están bien puestos">
+            <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(2, 1fr)', borderTop: 'none', paddingTop: 0 }}>
+              <div className="mini-stat">
+                <span className="k">MAE medio</span>
+                <span className="v">{maeMfe.avgMaeR !== null ? `${fmtNumber(maeMfe.avgMaeR, 2)} R` : '—'}</span>
+              </div>
+              <div className="mini-stat">
+                <span className="k">MFE medio</span>
+                <span className="v">{maeMfe.avgMfeR !== null ? `${fmtNumber(maeMfe.avgMfeR, 2)} R` : '—'}</span>
+              </div>
+              <div className="mini-stat">
+                <span className="k">MAE más allá del stop</span>
+                <span className="v">{maeMfe.maeBeyondStop}</span>
+              </div>
+              <div className="mini-stat">
+                <span className="k">Objetivo visto y no cobrado</span>
+                <span className="v">{maeMfe.leftOnTable}</span>
+              </div>
+              <div className="mini-stat">
+                <span className="k">Captura del MFE</span>
+                <span className="v">
+                  {maeMfe.captureRatio !== null ? `${(maeMfe.captureRatio * 100).toFixed(0)} %` : '—'}
+                </span>
+              </div>
+            </div>
+          </Panel>
+        )}
+        {missedStats.length > 0 && (
+          <Panel title="Setups no tomados" sub="Por estrategia">
+            <div>
+              {missedStats.map((row) => (
+                <div className="bar-row" key={row.key}>
+                  <span className="label">{row.key}</span>
+                  <span className="value faint">
+                    {row.count} · {row.hits} objetivo / {row.stops} stop
+                    {row.avgR !== null ? ` · ${row.avgR.toFixed(2).replace('.', ',')} R` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
           </Panel>
         )}
         <Panel title="Mes a mes">

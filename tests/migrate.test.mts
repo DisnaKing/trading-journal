@@ -16,7 +16,10 @@ const oldBackup = JSON.parse(readFileSync(join(dir, 'fixtures/old-backup.json'),
 
 test('migra data.json antiguo: catálogo, estrategia por operación y PnL automático de NQ', () => {
   const migrated = migrateDb(oldData);
-  assert.equal(migrated.version, 2);
+  assert.equal(migrated.version, 3);
+  assert.deepEqual(migrated.trades.find((t) => t.id === 'trd_auto_nq')?.mistakeTags, []);
+  assert.equal(migrated.missedTrades.length, 0);
+  assert.ok(migrated.settings.preSessionTemplate.length > 0);
   assert.ok(migrated.instruments.length >= 4);
   assert.ok(findInstrument(migrated.instruments, 'NQ'));
   assert.ok(findInstrument(migrated.instruments, 'EURUSD'));
@@ -37,7 +40,7 @@ test('migra data.json antiguo: catálogo, estrategia por operación y PnL autom�
 test('la migración es idempotente', () => {
   const once = migrateDb(oldData);
   const twice = migrateDb(once);
-  assert.equal(twice.version, 2);
+  assert.equal(twice.version, 3);
   assert.equal(twice.trades.find((t) => t.id === 'trd_auto_nq')?.pnl, 200);
   assert.equal(twice.trades.find((t) => t.id === 'trd_manual_nq')?.pnl, 195.5);
   assert.equal(twice.instruments.length, once.instruments.length);

@@ -17,6 +17,7 @@ import { JournalEditor } from './views/JournalEditor';
 import { Stats } from './views/Stats';
 import { Settings } from './views/Settings';
 import { Instruments } from './views/Instruments';
+import { TradeDetail } from './views/TradeDetail';
 import { storage } from './lib/storage';
 
 const TITLES: Record<View['name'], string> = {
@@ -31,6 +32,7 @@ const TITLES: Record<View['name'], string> = {
   journals: 'Diario',
   journal: 'Entrada del diario',
   settings: 'Ajustes',
+  trade: 'Detalle de la operación',
 };
 
 /** En qué vistas tiene sentido el selector de cuenta de la barra superior. */
@@ -43,6 +45,7 @@ export default function App() {
   const loadError = useStore((s) => s.loadError);
   const init = useStore((s) => s.init);
   const view = useStore((s) => s.view);
+  const go = useStore((s) => s.go);
   const db = useStore((s) => s.db);
   const accounts = useStore((s) => s.db.accounts);
   const activeAccountId = useStore((s) => s.activeAccountId);
@@ -103,6 +106,7 @@ export default function App() {
       symbols: [...new Set(db.trades.map((t) => t.symbol))].filter(Boolean).sort(),
       strategies: [...new Set(db.trades.map((t) => t.strategy))].filter(Boolean).sort(),
       tags: [...new Set(db.trades.flatMap((t) => t.tags))].sort(),
+      mistakes: [...new Set(db.trades.flatMap((t) => t.mistakeTags || []))].sort(),
     }),
     [db.trades]
   );
@@ -216,6 +220,17 @@ export default function App() {
             initialBalance={initialBalance}
             onNewTrade={openNewTrade}
             onEditTrade={(trade) => setEditing({ trade, backtestId: null })}
+            onOpenTrade={(trade) => go({ name: 'trade', id: trade.id })}
+          />
+        )}
+        {view.name === 'trade' && (
+          <TradeDetail
+            id={view.id}
+            currency={currency}
+            onEdit={(id) => {
+              const trade = db.trades.find((t) => t.id === id);
+              if (trade) setEditing({ trade, backtestId: trade.backtestId });
+            }}
           />
         )}
         {view.name === 'stats' && <Stats currency={currency} initialBalance={initialBalance} />}
@@ -228,6 +243,7 @@ export default function App() {
             id={view.id}
             onNewTrade={openNewTrade}
             onEditTrade={(trade) => setEditing({ trade, backtestId: view.id })}
+            onOpenTrade={(trade) => go({ name: 'trade', id: trade.id })}
           />
         )}
         {view.name === 'journals' && <Journals />}
@@ -249,6 +265,7 @@ export default function App() {
           knownSymbols={known.symbols}
           knownStrategies={known.strategies}
           knownTags={known.tags}
+          knownMistakes={known.mistakes}
           onSave={saveTrade}
           onDelete={
             editing.trade
