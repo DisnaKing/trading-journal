@@ -41,6 +41,7 @@ export function CsvImport({
   const [preset, setPreset] = useState<'tradingview' | 'generic' | string>('tradingview');
   const [mode, setMode] = useState<CsvImportMode>('executions');
   const [filledStatus, setFilledStatus] = useState('Filled');
+  const [quantityMode, setQuantityMode] = useState<'catalog' | 'units'>('catalog');
   const [columns, setColumns] = useState<Partial<Record<CsvField, string>>>({});
   const [mappingName, setMappingName] = useState('');
   const [saveName, setSaveName] = useState('');
@@ -99,9 +100,15 @@ export function CsvImport({
         accountCurrency: currency,
       });
     }
-    const generic = buildProposedTrades(parsed, { columns, mode, filledStatus: filledStatus.trim() || null }, instruments, trades);
+    const generic = buildProposedTrades(
+      parsed,
+      { columns, mode, filledStatus: filledStatus.trim() || null },
+      instruments,
+      trades,
+      quantityMode
+    );
     return { ...generic, format: 'unknown' as const, warnings: [] as string[], pnlCurrency: currency };
-  }, [parsed, useTradingView, text, balanceText, instruments, trades, currency, columns, mode, filledStatus]);
+  }, [parsed, useTradingView, text, balanceText, instruments, trades, currency, columns, mode, filledStatus, quantityMode]);
 
   const ready = preview?.trades.filter((t) => !t.duplicate) ?? [];
   const needsBalance =
@@ -189,6 +196,16 @@ export function CsvImport({
             </Field>
             <Field label="Estado que cuenta como ejecutada" hint="Vacío = no filtrar por estado">
               <input className="input" value={filledStatus} onChange={(e) => setFilledStatus(e.target.value)} />
+            </Field>
+            <Field label="Cantidad del CSV" hint="Por defecto se deja en lotes o contratos del catálogo">
+              <select
+                className="select"
+                value={quantityMode}
+                onChange={(e) => setQuantityMode(e.target.value as 'catalog' | 'units')}
+              >
+                <option value="catalog">Lotes o contratos</option>
+                <option value="units">Unidades (se pasan a lotes)</option>
+              </select>
             </Field>
           </>
         )}
