@@ -4,6 +4,7 @@ const fsp = require('node:fs/promises');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const db = require('./db');
+const { createUpdater } = require('./updater');
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -215,6 +216,10 @@ function registerIpc() {
 
   ipcMain.handle('app:openDataDir', () => shell.openPath(userDir()));
 
+  ipcMain.handle('update:status', () => updater.getStatus());
+  ipcMain.handle('update:check', () => updater.check({ silent: false }));
+  ipcMain.handle('update:install', () => updater.install());
+
   ipcMain.handle('app:confirm', async (_e, opts) => {
     const res = await dialog.showMessageBox({
       type: 'warning',
@@ -353,6 +358,9 @@ function guardWindow(win) {
 
   guards.set(win, {
     reload: () => guarded(() => win.webContents.reload()),
+    allowClose: () => {
+      approved = true;
+    },
   });
 
   // F5 y Ctrl+Mayús+R también recargan: que no se salten el guardián.
@@ -367,6 +375,18 @@ function guardWindow(win) {
 }
 
 const reloadWindow = () => mainWindow && !mainWindow.isDestroyed() && guards.get(mainWindow)?.reload();
+
+const updater = createUpdater({
+  getWindow: () => mainWindow,
+  send,
+  beforeInstall: async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return true;
+    return confirmedSaved(mainWindow);
+  },
+  allowClose: () => {
+    if (mainWindow && !mainWindow.isDestroyed()) guards.get(mainWindow)?.allowClose();
+  },
+});
 
 function buildMenu() {
   Menu.setApplicationMenu(
@@ -416,6 +436,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     buildMenu();
     mainWindow = createWindow();
+    updater.start();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();

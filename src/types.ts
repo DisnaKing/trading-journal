@@ -411,6 +411,28 @@ export type ImportResult =
   | { ok: true; canceled?: false; db: Database; warnings: string[] }
   | Failure;
 
+export type UpdateStatusKind =
+  | 'disabled'
+  | 'idle'
+  | 'checking'
+  | 'uptodate'
+  | 'available'
+  | 'downloading'
+  | 'ready'
+  | 'error';
+
+export interface UpdateStatus {
+  enabled: boolean;
+  status: UpdateStatusKind;
+  currentVersion: string;
+  availableVersion: string | null;
+  percent: number;
+  error: string | null;
+  message: string;
+}
+
+export type UpdateInstallResult = { ok: true } | Failure;
+
 export interface ElectronApi {
   loadDb(): Promise<LoadResult>;
   saveDb(db: Database): Promise<SaveResult>;
@@ -436,6 +458,10 @@ export interface ElectronApi {
   appInfo(): Promise<AppInfo>;
   openDataDir(): Promise<void>;
   confirm(opts: ConfirmOptions): Promise<boolean>;
+  getUpdateStatus(): Promise<UpdateStatus>;
+  checkForUpdates(): Promise<UpdateStatus>;
+  installUpdate(): Promise<UpdateInstallResult>;
+  onUpdateStatus(callback: (status: UpdateStatus) => void): () => void;
 }
 
 declare global {
