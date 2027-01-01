@@ -2,3 +2,13 @@ node_modules/
 dist/
 release/
 build/icon.png
+
+# Secretos y datos locales del diario
+.env*
+data.json
+backups/
+
+# CSV exportados fuera de los fixtures de prueba
+*.csv
+!tests/fixtures/
+!tests/fixtures/**/*.csv
