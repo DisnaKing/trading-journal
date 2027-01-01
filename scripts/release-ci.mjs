@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { planRelease, versionFromTag, tagFromRef } from './release-plan.mjs';
+import { assessPublishedRelease } from './release-assets.mjs';
 
 const OWNER = 'DisnaKing';
 const REPO = 'trading-journal';
@@ -92,10 +93,65 @@ async function requirePublicRepo() {
   console.log(`${OWNER}/${REPO} es público. Las actualizaciones no necesitan token en la aplicación.`);
 }
 
+async function listReleases() {
+  return github(`/repos/${OWNER}/${REPO}/releases?per_page=100`);
+}
+
 async function releaseExists(version) {
   await requirePublicRepo();
-  const release = await github(`/repos/${OWNER}/${REPO}/releases/tags/v${version}`, { allow404: true });
-  return Boolean(release);
+  const assessment = assessPublishedRelease(await listReleases(), version);
+  if (!assessment.ok) fail(assessment.reason);
+  return assessment.published;
+}
+
+async function ensureRelease() {
+  const version = process.env.RELEASE_VERSION || readPackageVersion(readFileSync('package.json', 'utf8'));
+  await requirePublicRepo();
+  const assessment = assessPublishedRelease(await listReleases(), version);
+  if (!assessment.ok) fail(assessment.reason);
+  if (assessment.published) {
+    console.log(assessment.reason);
+    return;
+  }
+  const existing = (await listReleases()).filter((release) => release.tag_name === `v${version}`);
+  if (existing.length === 1) {
+    console.log(`La release v${version} ya existe (id ${existing[0].id}); se reutiliza.`);
+    return;
+  }
+  const auth = token();
+  const response = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${auth}`,
+      'User-Agent': 'trading-journal-release',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      tag_name: `v${version}`,
+      name: version,
+      draft: false,
+      prerelease: false,
+    }),
+  });
+  if (!response.ok) {
+    fail(`No se ha podido crear la release v${version} (HTTP ${response.status}).`);
+  }
+  const created = await response.json();
+  console.log(`Release v${version} creada una sola vez (id ${created.id}).`);
+}
+
+async function verifyPublishedRelease() {
+  const version = process.env.RELEASE_VERSION || readPackageVersion(readFileSync('package.json', 'utf8'));
+  const assessment = assessPublishedRelease(await listReleases(), version);
+  if (!assessment.ok || !assessment.published) fail(assessment.reason);
+  const tagRelease = await github(`/repos/${OWNER}/${REPO}/releases/tags/v${version}`);
+  const latest = await github(`/repos/${OWNER}/${REPO}/releases/latest`);
+  if (tagRelease.id !== latest.id) {
+    fail(`releases/tags/v${version} (${tagRelease.id}) y releases/latest (${latest.id}) no son la misma release.`);
+  }
+  console.log(assessment.reason);
 }
 
 async function plan() {
@@ -157,6 +213,8 @@ const commands = {
   'require-public': requirePublicRepo,
   'skip-if-published': skipIfPublished,
   'create-tag': createTag,
+  'ensure-release': ensureRelease,
+  'verify-release': verifyPublishedRelease,
 };
 if (!commands[command]) fail(`Orden desconocida: ${command}`);
 await commands[command]();

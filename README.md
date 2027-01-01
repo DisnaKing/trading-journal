@@ -128,8 +128,11 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-Si esa versión ya está publicada, no se vuelve a subir. Si cambias la
-versión y además empujas la etiqueta, solo se genera un instalador.
+Si esa versión ya está publicada con `latest.yml`, el instalador y el
+`.blockmap`, no se vuelve a subir. El workflow crea la GitHub Release una
+sola vez antes de empaquetar, para que no aparezcan dos releases con la
+misma etiqueta. Si cambias la versión y además empujas la etiqueta, solo
+se genera un instalador.
 
 La primera release hay que instalarla a mano (las copias anteriores no
 tienen actualizador). A partir de esa, las siguientes llegan solas.
