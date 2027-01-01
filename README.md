@@ -19,7 +19,8 @@ no hay servidor, ni cuenta, ni conexión a internet.
   semana, hora de entrada, etiqueta, dirección y mes, reparto por múltiplo de R
   y la relación entre lo bien que ejecutaste el plan y lo que ganaste.
 - **Cuentas** — tantas como quieras, cada una con su broker, moneda, capital
-  inicial, color y la estrategia que operas en ella. Las de fondeo muestran
+  inicial, color y una estrategia por defecto. En cada operación puedes elegir
+  otra estrategia. Las de fondeo muestran
   además el progreso hacia el objetivo y cuánta pérdida máxima llevas
   consumida. Puedes ver una cuenta sola o todas juntas.
 - **Estrategias** — cada estrategia son sus pasos de ejecución y sus límites de
@@ -27,6 +28,15 @@ no hay servidor, ni cuenta, ni conexión a internet.
   pueden marcarse como críticos. Los límites (riesgo máximo por operación,
   objetivo mínimo en R, operaciones al día, pérdida máxima diaria y cuántas
   pérdidas seguidas antes de parar) no se marcan a mano: se comprueban solos.
+- **Jornada de hoy**, en el resumen — resultado del día, operaciones, pérdidas
+  seguidas y cercanía a los límites diarios. Al guardar una operación que los
+  incumple se pide confirmación.
+- **Instrumentos** — catálogo editable con el valor por punto o pip y el tick
+  (NQ 20 $/punto, MNQ 2, ES 50, MES 5, pares de forex por lote y XAUUSD). El
+  resultado, el riesgo y las R usan ese multiplicador.
+- **Importar CSV** — vista previa, mapeo de columnas (preset configurable para
+  TradingView y mapeos genéricos que puedes guardar), detección de duplicados y
+  agrupación de ejecuciones en operaciones.
 - **Disciplina**, en el resumen — qué porcentaje de tu plan sigues de verdad.
   Muestra la media del seguimiento de todas tus operaciones, el porcentaje de
   límites de riesgo respetados, una nota global, qué pasos te saltas más a
@@ -64,8 +74,9 @@ Para generar el instalador de Windows (queda en `release/`):
 npm run dist
 ```
 
-Otros comandos: `npm run typecheck` revisa los tipos y `npm run icon`
-regenera el icono.
+Otros comandos: `npm run typecheck` revisa los tipos, `npm test` lanza las
+pruebas y `npm run icon` regenera el icono. En GitHub Actions se ejecutan
+el typecheck y las pruebas en cada push y pull request.
 
 ## Atajos
 
@@ -125,6 +136,11 @@ botón de datos de ejemplo llena la aplicación con una cuenta ficticia; lo que 
   jornada, no sobre el capital inicial. Así un 1 % de enero y uno de diciembre
   significan lo mismo.
 - El **porcentaje total** sí va sobre el capital inicial de la cuenta.
+- El **resultado** de una operación es `(salida − entrada) × cantidad × multiplicador − comisiones`.
+  El multiplicador sale del catálogo de instrumentos (NQ = 20 $ por punto).
+  En pares como USDJPY se divide además por el precio.
+- El **riesgo** se rellena solo con `|entrada − stop| × cantidad × multiplicador`,
+  para que cada operación tenga un valor de R.
 - El **múltiplo de R** sale de dividir el resultado entre el riesgo que anotaste
   en esa operación. Si no anotas riesgo, esa operación no entra en las medias
   de R.

@@ -18,16 +18,18 @@ const EXTERNAL_IDLE_MS = 5_000;
 const BACKUP_NAME = /^data-(\d{4}-\d{2}-\d{2})(-ultima)?\.json$/;
 
 const emptyDb = () => ({
-  version: 1,
+  version: 2,
   accounts: [],
   strategies: [],
   trades: [],
   backtests: [],
   journals: [],
+  instruments: [],
+  csvMappings: [],
   settings: { locale: 'es-ES', activeAccountId: null },
 });
 
-const LISTS = ['accounts', 'trades', 'strategies', 'backtests', 'journals'];
+const LISTS = ['accounts', 'trades', 'strategies', 'backtests', 'journals', 'instruments', 'csvMappings'];
 
 class UserError extends Error {}
 
@@ -201,12 +203,15 @@ async function readDb(dirs, known = null) {
     return { db: emptyDb(), recoveredFrom: broken };
   }
   delete parsed._recoveredFrom;
-  return { db: { ...emptyDb(), ...parsed } };
+  // Sin versión explícita es una base antigua: no heredar la versión 2 de emptyDb.
+  return { db: { ...emptyDb(), ...parsed, version: typeof parsed.version === 'number' ? parsed.version : 1 } };
 }
 
-/** Estricto: lo que llega de la interfaz para guardar debe traer todas las listas. */
+/** Estricto: lo que llega de la interfaz para guardar debe traer las listas principales.
+ *  instruments y csvMappings pueden faltar (bases de la versión 1 aún en memoria). */
 function looksLikeDb(value) {
-  return isObject(value) && LISTS.every((k) => Array.isArray(value[k]));
+  const required = ['accounts', 'trades', 'strategies', 'backtests', 'journals'];
+  return isObject(value) && required.every((k) => Array.isArray(value[k]));
 }
 
 /* ------------------------------ Copias ------------------------------- */
@@ -432,6 +437,8 @@ function validateImport(parsed) {
     }
   }
   out.trades = out.trades.map((t) => ({ ...t, images: list(t.images), tags: list(t.tags), stepsFollowed: list(t.stepsFollowed) }));
+  out.instruments = list(out.instruments);
+  out.csvMappings = list(out.csvMappings);
   out.strategies = out.strategies.map((st) => ({
     ...st,
     steps: list(st.steps),
@@ -452,7 +459,8 @@ function validateImport(parsed) {
     locale: typeof settings.locale === 'string' ? settings.locale : defaults.locale,
     activeAccountId: typeof settings.activeAccountId === 'string' ? settings.activeAccountId : null,
   };
-  if (typeof out.version !== 'number') out.version = 1;
+  // Una copia antigua no trae versión: hay que dejarla en 1 para que la interfaz migre.
+  out.version = typeof parsed.version === 'number' ? parsed.version : 1;
   return out;
 }
 

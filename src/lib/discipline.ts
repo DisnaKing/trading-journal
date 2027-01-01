@@ -1,5 +1,5 @@
-import type { Strategy, Trade } from '../types';
-import { type DayStat, closedTrades, tradeDay } from './calc';
+import type { Account, RiskPlan, Strategy, Trade } from '../types';
+import { type DayStat, closedTrades, todayKey, tradeDay } from './calc';
 
 /* Mide hasta qué punto se ha operado según lo planeado.
    Son dos cosas distintas y se calculan por separado:
@@ -296,4 +296,232 @@ export function gradeClass(value: number | null): string {
   if (value >= 85) return 'pos';
   if (value >= 65) return 'warn';
   return 'neg';
+}
+
+/* ----------------------- Jornada en vivo ----------------------- */
+
+export interface LimitProximity {
+  key: string;
+  label: string;
+  used: number;
+  limit: number;
+  /** 0–1+ ; ≥1 significa límite alcanzado o superado. */
+  ratio: number;
+  breached: boolean;
+  detail: string;
+}
+
+export interface LiveDayStatus {
+  day: string;
+  pnl: number;
+  trades: number;
+  consecutiveLosses: number;
+  startBalance: number;
+  limits: LimitProximity[];
+  warnings: string[];
+}
+
+function consecutiveLossesOf(dayTrades: Trade[]): number {
+  const ordered = [...dayTrades]
+    .filter((t) => t.closedAt)
+    .sort((a, b) => (a.closedAt || a.openedAt).localeCompare(b.closedAt || b.openedAt));
+  let streak = 0;
+  for (let i = ordered.length - 1; i >= 0; i--) {
+    if (ordered[i].pnl < 0) streak++;
+    else break;
+  }
+  return streak;
+}
+
+function startBalanceOf(account: Account | null, trades: Trade[], day: string): number {
+  if (!account) return 0;
+  const before = trades
+    .filter((t) => t.accountId === account.id && t.closedAt && tradeDay(t) < day)
+    .reduce((sum, t) => sum + t.pnl, 0);
+  return account.initialBalance + before;
+}
+
+function mergeRisk(plans: RiskPlan[]): RiskPlan {
+  const nums = (key: keyof RiskPlan) =>
+    plans.map((p) => p[key]).filter((v): v is number => typeof v === 'number');
+  const min = (key: keyof RiskPlan) => {
+    const values = nums(key);
+    return values.length ? Math.min(...values) : null;
+  };
+  return {
+    maxRiskPerTradePct: min('maxRiskPerTradePct'),
+    maxRiskPerTradeAmount: min('maxRiskPerTradeAmount'),
+    minRiskReward: null as number | null,
+    maxTradesPerDay: min('maxTradesPerDay'),
+    maxDailyLossPct: min('maxDailyLossPct'),
+    maxConsecutiveLosses: min('maxConsecutiveLosses'),
+  };
+}
+
+/**
+ * Foto de la jornada: resultado, operaciones, racha de pérdidas y cercanía
+ * a los límites diarios de las estrategias usadas hoy (y la de por defecto).
+ */
+export function liveDayStatus(
+  trades: Trade[],
+  strategies: Strategy[],
+  account: Account | null,
+  day = todayKey()
+): LiveDayStatus {
+  const scoped = account ? trades.filter((t) => t.accountId === account.id && !t.backtestId) : trades.filter((t) => !t.backtestId);
+  const dayTrades = scoped.filter((t) => tradeDay(t) === day || (!t.closedAt && t.openedAt.slice(0, 10) === day));
+  const closedToday = dayTrades.filter((t) => t.closedAt);
+  const pnl = closedToday.reduce((sum, t) => sum + t.pnl, 0);
+  const consecutiveLosses = consecutiveLossesOf(closedToday);
+  const startBalance = startBalanceOf(account, scoped, day);
+
+  const strategyIds = new Set<string>();
+  if (account?.strategyId) strategyIds.add(account.strategyId);
+  for (const trade of dayTrades) if (trade.strategyId) strategyIds.add(trade.strategyId);
+  const plans = strategies.filter((s) => strategyIds.has(s.id)).map((s) => s.risk);
+  const risk = mergeRisk(plans);
+
+  const limits: LimitProximity[] = [];
+  const warnings: string[] = [];
+
+  if (risk.maxTradesPerDay !== null) {
+    const used = dayTrades.length;
+    const ratio = risk.maxTradesPerDay > 0 ? used / risk.maxTradesPerDay : 0;
+    const breached = used >= risk.maxTradesPerDay;
+    limits.push({
+      key: 'tradesPerDay',
+      label: 'Operaciones hoy',
+      used,
+      limit: risk.maxTradesPerDay,
+      ratio,
+      breached,
+      detail: `${used} / ${risk.maxTradesPerDay}`,
+    });
+    if (breached) warnings.push(`Ya llevas ${used} operaciones hoy (máximo ${risk.maxTradesPerDay}).`);
+  }
+
+  if (risk.maxDailyLossPct !== null && startBalance > 0) {
+    const lossPct = pnl < 0 ? (-pnl / startBalance) * 100 : 0;
+    const ratio = risk.maxDailyLossPct > 0 ? lossPct / risk.maxDailyLossPct : 0;
+    const breached = lossPct >= risk.maxDailyLossPct - 0.001;
+    limits.push({
+      key: 'dailyLoss',
+      label: 'Pérdida diaria',
+      used: lossPct,
+      limit: risk.maxDailyLossPct,
+      ratio,
+      breached,
+      detail: `${lossPct.toFixed(2).replace('.', ',')} % / ${risk.maxDailyLossPct} %`,
+    });
+    if (breached) warnings.push(`La pérdida de hoy ya alcanza el ${risk.maxDailyLossPct} % del balance.`);
+  }
+
+  if (risk.maxConsecutiveLosses !== null) {
+    const used = consecutiveLosses;
+    const ratio = risk.maxConsecutiveLosses > 0 ? used / risk.maxConsecutiveLosses : 0;
+    const breached = used >= risk.maxConsecutiveLosses;
+    limits.push({
+      key: 'consecutiveLosses',
+      label: 'Pérdidas seguidas',
+      used,
+      limit: risk.maxConsecutiveLosses,
+      ratio,
+      breached,
+      detail: `${used} / ${risk.maxConsecutiveLosses}`,
+    });
+    if (breached) warnings.push(`Llevas ${used} pérdidas seguidas: el plan pide parar.`);
+  }
+
+  return {
+    day,
+    pnl,
+    trades: dayTrades.length,
+    consecutiveLosses,
+    startBalance,
+    limits,
+    warnings,
+  };
+}
+
+export interface SaveLimitWarning {
+  key: string;
+  message: string;
+}
+
+/**
+ * Avisos al guardar una operación que, sumada a lo ya hecho hoy, incumple
+ * un límite diario o por operación. No bloquean: piden confirmación.
+ */
+export function warningsForSave(
+  draft: Pick<Trade, 'accountId' | 'strategyId' | 'riskAmount' | 'closedAt' | 'openedAt' | 'pnl' | 'id'> & { id?: string },
+  existing: Trade[],
+  strategies: Strategy[],
+  account: Account | null
+): SaveLimitWarning[] {
+  const day = (draft.closedAt || draft.openedAt).slice(0, 10);
+  const others = existing.filter((t) => t.id !== draft.id);
+  const strategy = strategies.find((s) => s.id === draft.strategyId) ?? strategies.find((s) => s.id === account?.strategyId) ?? null;
+  const status = liveDayStatus(
+    [
+      ...others,
+      {
+        ...(draft as Trade),
+        id: draft.id ?? '__draft__',
+        closedAt: draft.closedAt,
+        pnl: draft.closedAt ? draft.pnl : 0,
+      } as Trade,
+    ],
+    strategies,
+    account,
+    day
+  );
+
+  const out: SaveLimitWarning[] = [];
+  const risk = strategy?.risk;
+
+  if (risk?.maxRiskPerTradePct !== null && risk?.maxRiskPerTradePct !== undefined && draft.riskAmount !== null && status.startBalance > 0) {
+    const allowed = (status.startBalance * risk.maxRiskPerTradePct) / 100;
+    if (draft.riskAmount > allowed + 0.01) {
+      out.push({
+        key: 'riskPct',
+        message: `El riesgo de esta operación supera el ${risk.maxRiskPerTradePct} % del balance del día.`,
+      });
+    }
+  }
+  if (risk?.maxRiskPerTradeAmount !== null && risk?.maxRiskPerTradeAmount !== undefined && draft.riskAmount !== null) {
+    if (draft.riskAmount > risk.maxRiskPerTradeAmount + 0.01) {
+      out.push({
+        key: 'riskAmount',
+        message: `El riesgo supera el máximo de ${risk.maxRiskPerTradeAmount} por operación.`,
+      });
+    }
+  }
+
+  for (const limit of status.limits) {
+    if (!limit.breached) continue;
+    if (limit.key === 'tradesPerDay') {
+      out.push({ key: limit.key, message: `Con esta operación superas el máximo de ${limit.limit} operaciones al día.` });
+    } else if (limit.key === 'dailyLoss' && draft.closedAt) {
+      out.push({ key: limit.key, message: `Con esta operación la pérdida del día alcanza el límite del ${limit.limit} %.` });
+    } else if (limit.key === 'consecutiveLosses' && draft.closedAt && draft.pnl < 0) {
+      out.push({
+        key: limit.key,
+        message: `Esta pérdida deja ${limit.used} seguidas; el plan pide parar tras ${limit.limit}.`,
+      });
+    }
+  }
+
+  // Si el límite de racha ya estaba alcanzado antes de esta operación, también se avisa.
+  if (risk?.maxConsecutiveLosses !== null && risk?.maxConsecutiveLosses !== undefined) {
+    const before = liveDayStatus(others, strategies, account, day);
+    if (before.consecutiveLosses >= risk.maxConsecutiveLosses) {
+      out.push({
+        key: 'stopAfterLosses',
+        message: `Ya habías encadenado ${before.consecutiveLosses} pérdidas: el plan pide no seguir operando hoy.`,
+      });
+    }
+  }
+
+  const seen = new Set<string>();
+  return out.filter((w) => (seen.has(w.key) ? false : (seen.add(w.key), true)));
 }

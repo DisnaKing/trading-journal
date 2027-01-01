@@ -1,4 +1,5 @@
 import type { Database, ElectronApi, ExternalStatus, Failure } from '../types';
+import { emptyDatabase, migrateDb } from './migrate';
 
 /**
  * La app habla siempre con este objeto, nunca con window.api directamente.
@@ -8,15 +9,7 @@ import type { Database, ElectronApi, ExternalStatus, Failure } from '../types';
 
 const LS_KEY = 'trading-journal-db';
 
-const EMPTY: Database = {
-  version: 1,
-  accounts: [],
-  strategies: [],
-  trades: [],
-  backtests: [],
-  journals: [],
-  settings: { locale: 'es-ES', activeAccountId: null },
-};
+const EMPTY: Database = emptyDatabase();
 
 const NO_EXTERNAL: ExternalStatus = { folder: null, copyDir: null, lastOk: null, error: null, configError: null, busy: false };
 const DESKTOP_ONLY: Failure = { ok: false, error: 'Solo está disponible en la aplicación de escritorio.' };
@@ -31,7 +24,7 @@ function validateBackup(parsed: unknown): Database | string {
   for (const key of ['strategies', 'backtests', 'journals']) {
     if (obj[key] !== undefined && !isList(obj[key])) return `El fichero no es válido: "${key}" no es una lista correcta.`;
   }
-  return { ...EMPTY, ...(obj as unknown as Partial<Database>) };
+  return migrateDb({ ...EMPTY, ...(obj as unknown as Partial<Database>) });
 }
 
 const browserFallback: ElectronApi = {
@@ -40,7 +33,7 @@ const browserFallback: ElectronApi = {
       const raw = localStorage.getItem(LS_KEY);
       if (!raw) return { ok: true, db: EMPTY };
       try {
-        return { ok: true, db: { ...EMPTY, ...(JSON.parse(raw) as Database) } };
+        return { ok: true, db: migrateDb({ ...EMPTY, ...(JSON.parse(raw) as Database) }) };
       } catch {
         // Se aparta el texto roto en vez de pisarlo en el próximo guardado.
         const apart = `${LS_KEY}-corrupto-${Date.now()}`;
