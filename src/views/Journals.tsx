@@ -79,6 +79,7 @@ export function Journals() {
   const journals = useStore((s) => s.db.journals);
   const addJournal = useStore((s) => s.addJournal);
   const updateJournal = useStore((s) => s.updateJournal);
+  const template = useStore((s) => s.db.settings.preSessionTemplate);
   const activeAccountId = useStore((s) => s.activeAccountId);
   const accounts = useStore((s) => s.db.accounts);
   const go = useStore((s) => s.go);
@@ -107,15 +108,16 @@ export function Journals() {
       });
   }, [journals, query, tag]);
 
-  const create = (template: (typeof TEMPLATES)[number]) => {
+  const create = (entry: (typeof TEMPLATES)[number]) => {
     const journal = addJournal({
-      title: template.id === 'blank' ? '' : template.name,
+      title: entry.id === 'blank' ? '' : entry.name,
       date: todayKey(),
       accountId: activeAccountId,
       mood: null,
       tags: [],
+      preSession: template.map((item) => ({ ...item, done: false })),
       pinned: false,
-      blocks: template.build(),
+      blocks: entry.build(),
     });
     setPicking(false);
     go({ name: 'journal', id: journal.id });
@@ -264,6 +266,11 @@ function JournalCard({
             {t}
           </span>
         ))}
+        {journal.preSession?.length > 0 && (
+          <span className="faint">
+            Checklist {journal.preSession.filter((i) => i.done).length}/{journal.preSession.length}
+          </span>
+        )}
         {accountName && <span className="spacer faint">{accountName}</span>}
       </div>
     </div>

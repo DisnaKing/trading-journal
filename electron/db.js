@@ -18,10 +18,11 @@ const EXTERNAL_IDLE_MS = 5_000;
 const BACKUP_NAME = /^data-(\d{4}-\d{2}-\d{2})(-ultima)?\.json$/;
 
 const emptyDb = () => ({
-  version: 2,
+  version: 3,
   accounts: [],
   strategies: [],
   trades: [],
+  missedTrades: [],
   backtests: [],
   journals: [],
   instruments: [],
@@ -29,7 +30,7 @@ const emptyDb = () => ({
   settings: { locale: 'es-ES', activeAccountId: null },
 });
 
-const LISTS = ['accounts', 'trades', 'strategies', 'backtests', 'journals', 'instruments', 'csvMappings'];
+const LISTS = ['accounts', 'trades', 'strategies', 'backtests', 'journals', 'instruments', 'csvMappings', 'missedTrades'];
 
 class UserError extends Error {}
 
@@ -203,7 +204,7 @@ async function readDb(dirs, known = null) {
     return { db: emptyDb(), recoveredFrom: broken };
   }
   delete parsed._recoveredFrom;
-  // Sin versión explícita es una base antigua: no heredar la versión 2 de emptyDb.
+  // Sin versión explícita es una base antigua: no heredar la versión vigente de emptyDb.
   return { db: { ...emptyDb(), ...parsed, version: typeof parsed.version === 'number' ? parsed.version : 1 } };
 }
 
@@ -436,9 +437,16 @@ function validateImport(parsed) {
       throw new UserError(`El fichero no es válido: hay elementos de "${key}" sin identificador.`);
     }
   }
-  out.trades = out.trades.map((t) => ({ ...t, images: list(t.images), tags: list(t.tags), stepsFollowed: list(t.stepsFollowed) }));
+  out.trades = out.trades.map((t) => ({
+    ...t,
+    images: list(t.images),
+    tags: list(t.tags),
+    stepsFollowed: list(t.stepsFollowed),
+    mistakeTags: list(t.mistakeTags),
+  }));
   out.instruments = list(out.instruments);
   out.csvMappings = list(out.csvMappings);
+  out.missedTrades = list(out.missedTrades).map((t) => ({ ...t, images: list(t.images), tags: list(t.tags) }));
   out.strategies = out.strategies.map((st) => ({
     ...st,
     steps: list(st.steps),
@@ -449,7 +457,7 @@ function validateImport(parsed) {
       throw new UserError('El fichero no es válido: hay bloques de un diario sin identificador.');
     }
     const blocks = list(j.blocks).map((b) => (b.type === 'checklist' ? { ...b, items: list(b.items) } : b));
-    return { ...j, tags: list(j.tags), blocks };
+    return { ...j, tags: list(j.tags), blocks, preSession: list(j.preSession) };
   });
   const defaults = emptyDb().settings;
   const settings = isObject(parsed.settings) ? parsed.settings : {};

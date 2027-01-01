@@ -24,7 +24,9 @@ function validateBackup(parsed: unknown): Database | string {
   for (const key of ['strategies', 'backtests', 'journals']) {
     if (obj[key] !== undefined && !isList(obj[key])) return `El fichero no es válido: "${key}" no es una lista correcta.`;
   }
-  return migrateDb({ ...EMPTY, ...(obj as unknown as Partial<Database>) });
+  // No mezclar con EMPTY: EMPTY ya trae la versión vigente y una copia
+  // antigua sin `version` se saltaría el recálculo con multiplicador.
+  return migrateDb(obj);
 }
 
 const browserFallback: ElectronApi = {
@@ -33,7 +35,7 @@ const browserFallback: ElectronApi = {
       const raw = localStorage.getItem(LS_KEY);
       if (!raw) return { ok: true, db: EMPTY };
       try {
-        return { ok: true, db: migrateDb({ ...EMPTY, ...(JSON.parse(raw) as Database) }) };
+        return { ok: true, db: migrateDb(JSON.parse(raw)) };
       } catch {
         // Se aparta el texto roto en vez de pisarlo en el próximo guardado.
         const apart = `${LS_KEY}-corrupto-${Date.now()}`;

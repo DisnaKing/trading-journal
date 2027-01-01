@@ -60,6 +60,9 @@ export const EMPTY_RISK_PLAN: RiskPlan = {
   maxConsecutiveLosses: null,
 };
 
+/** Cómo se mide la pérdida máxima de una cuenta de fondeo. */
+export type DrawdownMode = 'static' | 'trailing';
+
 export interface Account {
   id: string;
   name: string;
@@ -76,6 +79,12 @@ export interface Account {
   /** Solo informativo, para cuentas de fondeo. */
   profitTarget?: number | null;
   maxDrawdown?: number | null;
+  /** Pérdida máxima en un día, en dinero. */
+  dailyLossLimit?: number | null;
+  /** Estática: desde el capital inicial. Trailing: desde el máximo de equity. */
+  drawdownMode?: DrawdownMode | null;
+  /** Días mínimos con al menos una operación cerrada. */
+  minDays?: number | null;
   notes?: string;
   archived: boolean;
   createdAt: string;
@@ -124,12 +133,49 @@ export interface Trade {
   stepsTotal: number;
 
   session: MarketSession;
+  /** Etiquetas del setup (ruptura, FVG…). Distintas de los errores. */
   tags: string[];
+  /** Errores de ejecución o de psicología, separados de las etiquetas del setup. */
+  mistakeTags: string[];
+  emotionBefore: string | null;
+  emotionAfter: string | null;
+  /** Precio más adverso alcanzado durante la operación (MAE), anotado a mano. */
+  maePrice: number | null;
+  /** Precio más favorable alcanzado durante la operación (MFE), anotado a mano. */
+  mfePrice: number | null;
   /** Nota de 1 a 5 sobre lo bien que se ejecuto el plan. */
   execution: number | null;
   notes: string;
   images: string[];
 
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Setup visto y no tomado. No entra en el resultado de la cuenta. */
+export type MissedOutcome = 'objetivo' | 'stop' | 'sin-definir' | 'otro';
+
+export interface MissedTrade {
+  id: string;
+  accountId: string | null;
+  symbol: string;
+  direction: Direction;
+  /** Momento en que se vio el setup: 2026-09-20T14:30 */
+  seenAt: string;
+  strategy: string;
+  strategyId: string | null;
+  session: MarketSession;
+  entryPrice: number | null;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  /** Qué habría pasado si se hubiera tomado, según el gráfico. */
+  outcome: MissedOutcome;
+  /** R hipotética si se conoce; si no, se estima con objetivo/stop. */
+  hypotheticalR: number | null;
+  reason: string;
+  notes: string;
+  tags: string[];
+  images: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -189,6 +235,8 @@ export interface Journal {
   mood: number | null;
   tags: string[];
   blocks: Block[];
+  /** Checklist previa a la sesión, ligada al día de esta entrada. */
+  preSession: ChecklistItem[];
   pinned: boolean;
   createdAt: string;
   updatedAt: string;
@@ -197,6 +245,8 @@ export interface Journal {
 export interface Settings {
   locale: string;
   activeAccountId: string | null;
+  /** Plantilla de la checklist previa a la sesión. */
+  preSessionTemplate: ChecklistItem[];
 }
 
 /** Cómo se convierte un movimiento de precio en dinero. */
@@ -255,13 +305,47 @@ export interface CsvMapping {
   updatedAt: string;
 }
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
+
+export const DEFAULT_EMOTIONS = [
+  'Calma',
+  'Confianza',
+  'Neutral',
+  'Ansiedad',
+  'FOMO',
+  'Miedo',
+  'Euforia',
+  'Frustración',
+  'Aburrimiento',
+] as const;
+
+export const DEFAULT_MISTAKE_TAGS = [
+  'FOMO',
+  'Revancha',
+  'Sobreoperar',
+  'Stop movido',
+  'Fuera de plan',
+  'Salida temprana',
+  'Tamaño excesivo',
+  'Sin stop',
+] as const;
+
+export function defaultPreSessionTemplate(): ChecklistItem[] {
+  return [
+    { id: 'pre_news', text: 'He revisado el calendario económico', done: false },
+    { id: 'pre_levels', text: 'He marcado los niveles del día', done: false },
+    { id: 'pre_risk', text: 'He definido el riesgo máximo de la jornada', done: false },
+    { id: 'pre_mood', text: 'He anotado cómo me siento antes de operar', done: false },
+    { id: 'pre_ready', text: 'Plataforma y gráficos listos', done: false },
+  ];
+}
 
 export interface Database {
   version: number;
   accounts: Account[];
   strategies: Strategy[];
   trades: Trade[];
+  missedTrades: MissedTrade[];
   backtests: Backtest[];
   journals: Journal[];
   instruments: Instrument[];

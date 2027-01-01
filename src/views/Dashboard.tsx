@@ -37,6 +37,8 @@ export function Dashboard({
   const trades = useLiveTrades();
   const accounts = useStore((s) => s.db.accounts);
   const addJournal = useStore((s) => s.addJournal);
+  const journals = useStore((s) => s.db.journals);
+  const preSessionTemplate = useStore((s) => s.db.settings.preSessionTemplate);
   const go = useStore((s) => s.go);
   const activeAccountId = useStore((s) => s.activeAccountId);
 
@@ -97,20 +99,24 @@ export function Dashboard({
     );
   }
 
-  const writeJournalForDay = () => {
+  const writeJournalForDay = (day = selectedDay) => {
+    const tradesOfDay = trades
+      .filter((t) => (t.closedAt || t.openedAt).slice(0, 10) === day)
+      .sort((a, b) => a.openedAt.localeCompare(b.openedAt));
     const journal = addJournal({
-      title: `Sesión del ${longDate(selectedDay)}`,
-      date: selectedDay,
+      title: `Sesión del ${longDate(day)}`,
+      date: day,
       accountId: activeAccountId,
       mood: null,
       tags: [],
+      preSession: preSessionTemplate.map((item) => ({ ...item, done: false })),
       pinned: false,
       blocks: [
         newBlock('heading', { text: 'Cómo fue la sesión' }),
         newBlock('text'),
         newBlock('heading', { text: 'Qué hice bien / qué corregir' }),
         newBlock('checklist'),
-        ...dayTrades.map((trade) => newBlock('trade', { tradeId: trade.id })),
+        ...tradesOfDay.map((trade) => newBlock('trade', { tradeId: trade.id })),
       ],
     });
     go({ name: 'journal', id: journal.id });
@@ -119,6 +125,38 @@ export function Dashboard({
   return (
     <div className="page">
       <DayPanel trades={trades} strategies={strategies} account={dayAccount} currency={currency} />
+
+      {(() => {
+        const todayJournal = journals.find((j) => j.date === todayKey() && (!activeAccountId || j.accountId === activeAccountId || !j.accountId));
+        const items = todayJournal?.preSession?.length ? todayJournal.preSession : preSessionTemplate;
+        const done = items.filter((i) => i.done).length;
+        return (
+          <div className="card">
+            <div className="card-head">
+              <h3>Checklist previa de hoy</h3>
+              <span className="card-sub spacer">
+                {done}/{items.length}
+              </span>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  if (todayJournal) go({ name: 'journal', id: todayJournal.id });
+                  else writeJournalForDay(todayKey());
+                }}
+              >
+                {todayJournal ? 'Abrir diario de hoy' : 'Crear diario de hoy'}
+              </button>
+            </div>
+            <div className="row wrap" style={{ gap: 8 }}>
+              {items.map((item) => (
+                <span key={item.id} className={item.done ? 'badge green' : 'badge'}>
+                  {item.done ? '✓' : '○'} {item.text}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ---------------------- Cifras principales ---------------------- */}
       <div className="grid-stats">
@@ -220,7 +258,7 @@ export function Dashboard({
               <CalendarDays size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
               {longDate(selectedDay)}
             </h3>
-            <button className="btn btn-sm spacer" onClick={writeJournalForDay} title="Crear la entrada de journal de este día">
+            <button className="btn btn-sm spacer" onClick={() => writeJournalForDay()} title="Crear la entrada de journal de este día">
               <NotebookPen size={13} /> Journal
             </button>
           </div>

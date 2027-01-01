@@ -116,6 +116,35 @@ export function JournalEditor({ id, currency }: { id: string; currency: Currency
           </div>
         </div>
 
+        {journal.preSession?.length > 0 && (
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div className="card-head">
+              <h3>Checklist previa a la sesión</h3>
+              <span className="card-sub spacer">
+                {journal.preSession.filter((i) => i.done).length}/{journal.preSession.length} · {journal.date}
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {journal.preSession.map((item) => (
+                <label key={item.id} className="checkbox" style={{ padding: '6px 8px' }}>
+                  <input
+                    type="checkbox"
+                    checked={item.done}
+                    onChange={() =>
+                      updateJournal(journal.id, {
+                        preSession: journal.preSession.map((row) =>
+                          row.id === item.id ? { ...row, done: !row.done } : row
+                        ),
+                      })
+                    }
+                  />
+                  <span>{item.text}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
         <BlockEditor
           blocks={journal.blocks}
           onChange={(blocks) => updateJournal(journal.id, { blocks })}
