@@ -119,7 +119,7 @@ export function JournalEditor({ id, currency }: { id: string; currency: Currency
         {journal.preSession?.length > 0 && (
           <div className="card" style={{ marginBottom: 16 }}>
             <div className="card-head">
-              <h3>Checklist previa a la sesión</h3>
+              <h2>Checklist previa a la sesión</h2>
               <span className="card-sub spacer">
                 {journal.preSession.filter((i) => i.done).length}/{journal.preSession.length} · {journal.date}
               </span>

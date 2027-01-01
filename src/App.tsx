@@ -60,6 +60,8 @@ export default function App() {
   const [editing, setEditing] = useState<Editing>(null);
   const [toast, setToast] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const previousView = useRef<string | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = localStorage.getItem('tj-theme') || 'dark';
@@ -80,7 +82,13 @@ export default function App() {
 
   // Cada seccion empieza por arriba, sin heredar el scroll de la anterior.
   useEffect(() => {
+    document.title = `${TITLES[view.name]} · Trading Journal`;
     mainRef.current?.scrollTo({ top: 0 });
+    const key = view.name === 'backtest' || view.name === 'journal' || view.name === 'trade' ? `${view.name}:${view.id}` : view.name;
+    if (previousView.current !== null && previousView.current !== key) {
+      headingRef.current?.focus();
+    }
+    previousView.current = key;
   }, [view]);
 
   const backtestId = view.name === 'backtest' ? view.id : null;
@@ -124,7 +132,7 @@ export default function App() {
       <div style={{ display: 'grid', placeItems: 'center', height: '100vh', padding: 24 }}>
         <div className="card" style={{ maxWidth: 560 }}>
           <div className="card-head">
-            <h3>No se han podido leer tus datos</h3>
+            <h1>No se han podido leer tus datos</h1>
           </div>
           <p className="dim" style={{ fontSize: 13, marginTop: 0 }}>
             {loadError}
@@ -162,12 +170,17 @@ export default function App() {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main">
+        Saltar al contenido
+      </a>
       <Sidebar />
 
-      <main className="main" ref={mainRef}>
+      <main className="main" id="main" ref={mainRef} tabIndex={-1}>
         <div className="topbar">
           <div>
-            <h1>{TITLES[view.name]}</h1>
+            <h1 ref={headingRef} tabIndex={-1}>
+              {TITLES[view.name]}
+            </h1>
             {showAccountPicker && (
               <div className="topbar-sub">
                 {activeAccountId

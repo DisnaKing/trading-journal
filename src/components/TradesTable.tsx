@@ -13,6 +13,7 @@ export function TradesTable({
   onOpen,
   showAccount,
   accountName,
+  caption = 'Listado de operaciones',
 }: {
   trades: Trade[];
   currency: Currency;
@@ -20,6 +21,7 @@ export function TradesTable({
   onOpen?: (trade: Trade) => void;
   showAccount?: boolean;
   accountName?: (id: string | null) => string;
+  caption?: string;
 }) {
   const [sort, setSort] = useState<SortKey>('date');
   const [asc, setAsc] = useState(false);
@@ -39,6 +41,7 @@ export function TradesTable({
 
   const header = (key: SortKey, label: string, right = false) => (
     <th
+      scope="col"
       className={`sortable${right ? ' right' : ''}`}
       onClick={() => {
         if (sort === key) setAsc((v) => !v);
@@ -58,20 +61,23 @@ export function TradesTable({
   return (
     <div className="table-wrap">
       <table className="table">
+        <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             {header('date', 'Fecha')}
             {header('symbol', 'Símbolo')}
-            <th>Dir.</th>
-            {showAccount && <th>Cuenta</th>}
-            <th className="right">Entrada</th>
-            <th className="right">Salida</th>
-            <th className="right">Tamaño</th>
-            <th>Duración</th>
+            <th scope="col">Dir.</th>
+            {showAccount && <th scope="col">Cuenta</th>}
+            <th scope="col" className="right">Entrada</th>
+            <th scope="col" className="right">Salida</th>
+            <th scope="col" className="right">Tamaño</th>
+            <th scope="col">Duración</th>
             {header('r', 'R', true)}
             {header('pnl', 'Resultado', true)}
-            <th>Estrategia</th>
-            <th />
+            <th scope="col">Estrategia</th>
+            <th scope="col">
+              <span className="sr-only">Acciones</span>
+            </th>
           </tr>
         </thead>
         <tbody>

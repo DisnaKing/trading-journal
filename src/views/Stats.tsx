@@ -210,7 +210,7 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
 
       <div className="card">
         <div className="card-head">
-          <h3>Reparto de resultados</h3>
+          <h2>Reparto de resultados</h2>
           <span className="card-sub spacer">{closed.length} operaciones cerradas</span>
         </div>
         <WinRateBar wins={metrics.wins} losses={metrics.losses} breakeven={metrics.breakeven} />
@@ -347,7 +347,7 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
   return (
     <div className="card">
       <div className="card-head">
-        <h3>{title}</h3>
+        <h2>{title}</h2>
         {sub && <span className="card-sub spacer">{sub}</span>}
       </div>
       {children}
