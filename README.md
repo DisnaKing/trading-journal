@@ -34,9 +34,10 @@ no hay servidor, ni cuenta, ni conexión a internet.
 - **Instrumentos** — catálogo editable con el valor por punto o pip y el tick
   (NQ 20 $/punto, MNQ 2, ES 50, MES 5, pares de forex por lote y XAUUSD). El
   resultado, el riesgo y las R usan ese multiplicador.
-- **Importar CSV** — vista previa, mapeo de columnas (preset configurable para
-  TradingView y mapeos genéricos que puedes guardar), detección de duplicados y
-  agrupación de ejecuciones en operaciones.
+- **Importar CSV** — vista previa, mapeo manual y presets de TradingView Paper
+  Trading: historial de órdenes (solo Filled) y listado de operaciones
+  (Entry/Exit por Trade number). El historial de balance cuadra el PnL en EUR.
+  El forex de esas exportaciones viene en unidades y se pasa a lotes del catálogo.
 - **Disciplina**, en el resumen — qué porcentaje de tu plan sigues de verdad.
   Muestra la media del seguimiento de todas tus operaciones, el porcentaje de
   límites de riesgo respetados, una nota global, qué pasos te saltas más a
