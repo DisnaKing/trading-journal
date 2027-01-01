@@ -103,3 +103,40 @@ export function multiplierForTrade(
 export function defaultInstruments(uid: (prefix?: string) => string): Instrument[] {
   return DEFAULT_INSTRUMENTS.map((item) => ({ ...item, id: uid('ins'), aliases: [...item.aliases] }));
 }
+
+/**
+ * Tamaño de 1 lote en unidades del subyacente. En forex el catálogo guarda
+ * `pointValue` = unidades por lote (EURUSD: 100000). En oro, onzas por lote.
+ * En futuros la cantidad ya va en contratos.
+ */
+export function lotSizeOf(instrument: Instrument | null): number {
+  if (!instrument) return 1;
+  if (instrument.kind === 'future' || instrument.kind === 'other') return 1;
+  return instrument.pointValue > 1 ? instrument.pointValue : 1;
+}
+
+/**
+ * Pasa una cantidad del CSV a la unidad del catálogo (lotes o contratos).
+ * TradingView Paper Trading exporta forex en unidades (4444, 101692).
+ * `auto`: si es forex/metal y la cantidad es ≥ 10, se interpreta como unidades.
+ */
+export function toCatalogQuantity(
+  instrument: Instrument | null,
+  rawQuantity: number,
+  mode: 'auto' | 'units' | 'catalog' = 'auto'
+): number {
+  if (!Number.isFinite(rawQuantity)) return rawQuantity;
+  if (!instrument || instrument.kind === 'future' || instrument.kind === 'other') return rawQuantity;
+  const lot = lotSizeOf(instrument);
+  if (mode === 'catalog') return rawQuantity;
+  if (mode === 'units' || (mode === 'auto' && rawQuantity >= 10 && lot > 1)) {
+    return rawQuantity / lot;
+  }
+  return rawQuantity;
+}
+
+/** Símbolo de catálogo: FX_IDC:EURUSD y OANDA:EURUSD → EURUSD. */
+export function catalogSymbol(raw: string, instruments: Instrument[]): string {
+  const found = findInstrument(instruments, raw);
+  return found ? found.symbol : canonicalSymbol(raw) || raw.trim().toUpperCase();
+}
