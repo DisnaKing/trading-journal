@@ -76,8 +76,18 @@ function buildTrades(
     const exitPrice = Number((entryPrice + sign * (won ? exitMove : -exitMove)).toFixed(spec.decimals));
     const maeFrac = won ? 0.25 + random() * 0.55 : 0.7 + random() * 0.45;
     const mfeFrac = Math.max(Math.abs(r), 0.4) + random() * 0.6;
-    const maePrice = Number((entryPrice - sign * stopDistance * maeFrac).toFixed(spec.decimals));
-    const mfePrice = Number((entryPrice + sign * stopDistance * mfeFrac).toFixed(spec.decimals));
+    let maePrice = Number((entryPrice - sign * stopDistance * maeFrac).toFixed(spec.decimals));
+    let mfePrice = Number((entryPrice + sign * stopDistance * mfeFrac).toFixed(spec.decimals));
+    // El MAE no puede ser menor que la pérdida realizada, ni el MFE menor que la ganancia realizada.
+    if (direction === 'long') {
+      maePrice = Math.min(maePrice, entryPrice, exitPrice);
+      mfePrice = Math.max(mfePrice, entryPrice, exitPrice);
+    } else {
+      maePrice = Math.max(maePrice, entryPrice, exitPrice);
+      mfePrice = Math.min(mfePrice, entryPrice, exitPrice);
+    }
+    maePrice = Number(maePrice.toFixed(spec.decimals));
+    mfePrice = Number(mfePrice.toFixed(spec.decimals));
 
     // Se siguen más pasos del plan en las operaciones ganadoras: es
     // justo la relación que la sección de disciplina debería enseñar.

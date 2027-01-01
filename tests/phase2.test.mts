@@ -17,6 +17,7 @@ import { migrateDb, emptyDatabase } from '../src/lib/migrate.ts';
 import { fundedStatus } from '../src/lib/funded.ts';
 import { tradesToCsv } from '../src/lib/exportCsv.ts';
 import { missedByStrategy } from '../src/lib/missed.ts';
+import { seedDemoData } from '../src/lib/demo.ts';
 import type { Account, MissedTrade, Trade } from '../src/types.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -276,6 +277,21 @@ test('en escritorio una copia v1, v2 o sin versión carga y migra igual', async 
       assert.equal(migrated.trades[0].pnl, item.pnl, item.name);
     } finally {
       rmSync(userDir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('en los datos de ejemplo el MAE cubre la pérdida y el MFE cubre la ganancia', () => {
+  const demo = seedDemoData(emptyDatabase());
+  assert.ok(demo.trades.length > 20);
+  for (const trade of demo.trades) {
+    if (trade.exitPrice === null || trade.maePrice === null || trade.mfePrice === null) continue;
+    if (trade.direction === 'long') {
+      assert.ok(trade.maePrice <= Math.min(trade.entryPrice, trade.exitPrice) + 1e-9, trade.id);
+      assert.ok(trade.mfePrice >= Math.max(trade.entryPrice, trade.exitPrice) - 1e-9, trade.id);
+    } else {
+      assert.ok(trade.maePrice >= Math.max(trade.entryPrice, trade.exitPrice) - 1e-9, trade.id);
+      assert.ok(trade.mfePrice <= Math.min(trade.entryPrice, trade.exitPrice) + 1e-9, trade.id);
     }
   }
 });
