@@ -5,12 +5,12 @@ import { useLiveTrades, useStore } from '../store';
 import {
   closedTrades,
   computeMetrics,
-  dailyStats,
   durationPerformance,
   groupPerformance,
   maeMfeReport,
   mistakeCosts,
   rMultiple,
+  tradeDay,
   weekdayPerformance,
 } from '../lib/calc';
 import { missedByStrategy } from '../lib/missed';
@@ -34,7 +34,6 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
 
   const closed = useMemo(() => closedTrades(trades), [trades]);
   const metrics = useMemo(() => computeMetrics(trades, initialBalance), [trades, initialBalance]);
-  const days = useMemo(() => dailyStats(trades, initialBalance), [trades, initialBalance]);
 
   const bySymbol = useMemo(() => groupPerformance(trades, (t) => t.symbol), [trades]);
   const byStrategy = useMemo(
@@ -73,18 +72,27 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
 
   // Resultado mes a mes, para ver la evolucion a lo largo del año.
   const byMonth = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const day of days.values()) {
-      const key = day.day.slice(0, 7);
-      map.set(key, (map.get(key) || 0) + day.pnl);
+    const map = new Map<string, { pnl: number; trades: number; wins: number }>();
+    for (const trade of closed) {
+      const key = tradeDay(trade).slice(0, 7);
+      const entry = map.get(key) || { pnl: 0, trades: 0, wins: 0 };
+      entry.pnl += trade.pnl;
+      entry.trades++;
+      if (trade.pnl > 0) entry.wins++;
+      map.set(key, entry);
     }
     return [...map.entries()]
       .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([key, pnl]) => {
+      .map(([key, value]) => {
         const [year, month] = key.split('-').map(Number);
-        return { key: `${monthName(month - 1).slice(0, 3)} ${year}`, pnl, trades: 0, winRate: 0 };
+        return {
+          key: `${monthName(month - 1).slice(0, 3)} ${year}`,
+          pnl: value.pnl,
+          trades: value.trades,
+          winRate: value.trades ? (value.wins / value.trades) * 100 : 0,
+        };
       });
-  }, [days]);
+  }, [closed]);
 
   // Reparto de las operaciones por multiplo de R.
   const rBuckets = useMemo(() => {
@@ -111,12 +119,13 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
 
   // ¿Ejecutar bien el plan se traduce en mejores resultados?
   const byExecution = useMemo(() => {
-    const map = new Map<number, { pnl: number; count: number }>();
+    const map = new Map<number, { pnl: number; count: number; wins: number }>();
     for (const trade of closed) {
       if (!trade.execution) continue;
-      const entry = map.get(trade.execution) || { pnl: 0, count: 0 };
+      const entry = map.get(trade.execution) || { pnl: 0, count: 0, wins: 0 };
       entry.pnl += trade.pnl;
       entry.count++;
+      if (trade.pnl > 0) entry.wins++;
       map.set(trade.execution, entry);
     }
     return [...map.entries()]
@@ -125,7 +134,7 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
         key: `${'★'.repeat(score)}${'☆'.repeat(5 - score)}`,
         pnl: value.pnl,
         trades: value.count,
-        winRate: 0,
+        winRate: value.count ? (value.wins / value.count) * 100 : 0,
       }));
   }, [closed]);
 
@@ -306,12 +315,12 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
           <Panel title="Setups no tomados" sub="Por estrategia">
             <div>
               {missedStats.map((row) => (
-                <div className="bar-row" key={row.key}>
-                  <span className="label">{row.key}</span>
-                  <span className="value faint">
-                    {row.count} · {row.hits} objetivo / {row.stops} stop
+                <div key={row.key} style={{ padding: '6px 0', borderBottom: '1px solid var(--border-soft)' }}>
+                  <div style={{ fontSize: 13 }}>{row.key}</div>
+                  <div className="faint" style={{ fontSize: 12, marginTop: 2 }}>
+                    {row.count} vistos · {row.hits} objetivo / {row.stops} stop
                     {row.avgR !== null ? ` · ${row.avgR.toFixed(2).replace('.', ',')} R` : ''}
-                  </span>
+                  </div>
                 </div>
               ))}
             </div>
