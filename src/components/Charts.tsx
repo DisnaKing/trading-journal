@@ -36,6 +36,7 @@ export function EquityChart({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
   if (points.length < 2) {
     return (
@@ -85,36 +86,40 @@ export function EquityChart({
   }
   const summary = `Curva de capital: inicio ${money(start, currency)}, fin ${money(end, currency)}, máximo ${money(peak, currency)}, máxima caída ${money(maxDrawdown, currency)}.`;
 
-  const moveHover = (delta: number) => {
-    setHover((current) => {
-      const base = current ?? points.length - 1;
-      return Math.min(points.length - 1, Math.max(0, base + delta));
-    });
+  const pointText = (index: number) => {
+    const point = points[index];
+    const result = point.pnl === 0 ? '' : `, ${point.pnl > 0 ? '+' : ''}${money(point.pnl, currency)}`;
+    return `${shortDate(point.day)}, ${money(point.balance, currency)}${result}`;
+  };
+
+  const moveHover = (index: number) => {
+    const next = Math.min(points.length - 1, Math.max(0, index));
+    setHover(next);
+    setAnnouncement(pointText(next));
   };
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
       <div
         role="img"
         tabIndex={0}
-        aria-label={
-          active
-            ? `${summary} Punto seleccionado: ${shortDate(active.day)}, ${money(active.balance, currency)}.`
-            : summary
-        }
+        aria-label={summary}
         onKeyDown={(event) => {
           if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
             event.preventDefault();
-            moveHover(1);
+            moveHover((hover ?? points.length - 1) + 1);
           } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
             event.preventDefault();
-            moveHover(-1);
+            moveHover((hover ?? points.length - 1) - 1);
           } else if (event.key === 'Home') {
             event.preventDefault();
-            setHover(0);
+            moveHover(0);
           } else if (event.key === 'End') {
             event.preventDefault();
-            setHover(points.length - 1);
+            moveHover(points.length - 1);
           }
         }}
       >
@@ -218,8 +223,8 @@ export function EquityChart({
             </tr>
           </thead>
           <tbody>
-            {points.map((point) => (
-              <tr key={point.day}>
+            {points.map((point, index) => (
+              <tr key={`${index}-${point.day}`}>
                 <td>{shortDate(point.day)}</td>
                 <td className="right num">{money(point.balance, currency)}</td>
                 <td className={`right num ${point.pnl > 0 ? 'pos' : point.pnl < 0 ? 'neg' : ''}`}>

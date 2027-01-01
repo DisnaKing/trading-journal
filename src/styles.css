@@ -1090,11 +1090,12 @@ table.table {
   gap: 12px;
 }
 .journal-card {
+  position: relative;
   background: var(--surface);
   border: 1px solid transparent;
   border-radius: var(--radius);
   padding: 15px 16px;
-  cursor: default;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1121,6 +1122,15 @@ table.table {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.journal-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.journal-card .btn-icon {
+  position: relative;
+  z-index: 1;
 }
 .journal-excerpt {
   font-size: 12.5px;

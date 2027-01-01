@@ -18,9 +18,12 @@ test('las tablas ordenan con botones y abren la fila desde la primera celda', ()
 
 test('las tarjetas del diario separan abrir y destacar', () => {
   const journals = read('src/views/Journals.tsx');
+  const css = read('src/styles.css');
   assert.match(journals, /<article className="journal-card">/);
   assert.match(journals, /className="journal-open"/);
   assert.doesNotMatch(journals, /role="button"/);
+  assert.match(css, /\.journal-open::after/);
+  assert.match(css, /\.journal-card \.btn-icon/);
 });
 
 test('el calendario es una rejilla navegable y los dias de otro mes no se atenuan', () => {
@@ -48,6 +51,10 @@ test('la curva, los limites y las capturas tienen nombre y datos', () => {
   assert.match(charts, /role="img"/);
   assert.match(charts, /máxima caída/);
   assert.match(charts, /Ver datos de la curva/);
+  assert.match(charts, /key=\{`\$\{index\}-\$\{point\.day\}`\}/);
+  assert.doesNotMatch(charts, /key=\{point\.day\}/);
+  assert.match(charts, /aria-live="polite"/);
+  assert.match(charts, /aria-atomic="true"/);
   assert.match(day, /role="meter"/);
   assert.match(day, /aria-valuetext=\{limit\.detail\}/);
   assert.match(detail, /alt=\{`Captura \$\{index \+ 1\} de \$\{trade\.symbol\}`\}/);
