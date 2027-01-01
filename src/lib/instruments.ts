@@ -118,7 +118,7 @@ export function lotSizeOf(instrument: Instrument | null): number {
 /**
  * Pasa una cantidad del CSV a la unidad del catálogo (lotes o contratos).
  * `catalog`: la cantidad ya está en lotes o contratos; no se mira la magnitud.
- * `units`: forex/metal vienen en unidades (TradingView Paper: 4444, 101692).
+ * `units`: forex/metal vienen en unidades (TradingView Paper: 2500, 12500).
  */
 export function toCatalogQuantity(
   instrument: Instrument | null,

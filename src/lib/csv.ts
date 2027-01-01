@@ -232,7 +232,7 @@ export function parseCsvTime(raw: string): string | null {
   if (!s) return null;
   const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}T${iso[4]}:${iso[5]}`;
-  // TradingView list of trades: "Sep 23, 2026, 15:49" / "Oct 6, 2026, 12:06"
+  // TradingView list of trades: "Mar 4, 2026, 16:40" / "Mar 19, 2026, 13:18"
   const named = s.match(/^([A-Za-z]{3})\s+(\d{1,2}),\s+(\d{4}),\s+(\d{1,2}):(\d{2})/);
   if (named) {
     const month = MONTHS[named[1].toLowerCase()];

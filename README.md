@@ -157,7 +157,7 @@ botón de datos de ejemplo llena la aplicación con una cuenta ficticia; lo que 
   desde cada máximo alcanzado.
 - Al escribir números, la **coma** es siempre decimal y un punto repetido son
   miles (`1.000.000`). Un punto suelto es decimal en precios y porcentajes; en
-  cantidades y dinero, `101.692` se lee como 101692 (3 cifras detrás), y
+  cantidades y dinero, `234.567` se lee como 234567 (3 cifras detrás), y
   `0.125` o `12.5` como decimales. Si algo no se entiende, el campo avisa y no
   deja guardar. Debajo del campo se ve cómo se guardará. Los avisos de la
   operación (stop u objetivo del lado equivocado) no bloquean; un cierre

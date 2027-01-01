@@ -25,8 +25,8 @@ test('detecta los cuatro formatos de TradingView por encabezados', () => {
 });
 
 test('parsea fechas del listado de operaciones', () => {
-  assert.equal(parseCsvTime('Sep 23, 2026, 15:49'), '2026-09-23T15:49');
-  assert.equal(parseCsvTime('Oct 6, 2026, 12:06'), '2026-10-06T12:06');
+  assert.equal(parseCsvTime('Mar 4, 2026, 16:40'), '2026-03-04T16:40');
+  assert.equal(parseCsvTime('Mar 19, 2026, 13:18'), '2026-03-19T13:18');
 });
 
 test('historial de órdenes: solo Filled, agrupa y normaliza FX_IDC/OANDA a EURUSD', () => {
@@ -40,11 +40,11 @@ test('historial de órdenes: solo Filled, agrupa y normaliza FX_IDC/OANDA a EURU
   assert.equal(result.trades.length, 4);
   assert.ok(result.skipped.length > 0);
   assert.ok(result.trades.every((t) => t.symbol === 'EURUSD'));
-  const last = result.trades.find((t) => t.closedAt === '2026-10-06T12:06')!;
+  const last = result.trades.find((t) => t.closedAt === '2026-03-19T13:18')!;
   assert.equal(last.direction, 'short');
-  assert.equal(last.entryPrice, 1.12509);
-  assert.equal(last.exitPrice, 1.12482);
-  assert.ok(Math.abs(last.quantity - 4444 / 100_000) < 1e-10);
+  assert.equal(last.entryPrice, 1.09455);
+  assert.equal(last.exitPrice, 1.0932);
+  assert.ok(Math.abs(last.quantity - 5100 / 100_000) < 1e-10);
 });
 
 test('historial de órdenes + balance: PnL realizado en EUR', () => {
@@ -56,7 +56,7 @@ test('historial de órdenes + balance: PnL realizado en EUR', () => {
     accountCurrency: 'EUR',
   });
   const pnls = result.trades.map((t) => t.pnl).sort((a, b) => a - b);
-  assert.deepEqual(pnls, [-101.04, 0.39, 1.07, 23.37]);
+  assert.deepEqual(pnls, [-36.5, 2.48, 5.91, 7.12]);
   assert.ok(result.trades.every((t) => t.pnlManual));
 });
 
@@ -69,12 +69,12 @@ test('listado de operaciones empareja Entry/Exit por Trade number y usa Net PnL 
   });
   assert.equal(result.format, 'trade-list');
   assert.equal(result.trades.length, 4);
-  const first = result.trades.find((t) => t.openedAt === '2026-09-22T13:43')!;
+  const first = result.trades.find((t) => t.openedAt === '2026-03-03T10:15')!;
   assert.equal(first.direction, 'short');
-  assert.equal(first.entryPrice, 1.14607);
-  assert.equal(first.exitPrice, 1.13996);
-  assert.equal(first.pnl, 23.37);
-  assert.equal(first.closedAt, '2026-09-23T15:49');
+  assert.equal(first.entryPrice, 1.08125);
+  assert.equal(first.exitPrice, 1.0781);
+  assert.equal(first.pnl, 7.12);
+  assert.equal(first.closedAt, '2026-03-04T16:40');
 });
 
 test('reimportar el mismo listado marca duplicados; órdenes y listado también cruzan', () => {

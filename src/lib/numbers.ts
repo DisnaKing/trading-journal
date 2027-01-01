@@ -4,7 +4,7 @@
  * Tipos de campo:
  *  - 'price':  precios, porcentajes, ratios y recuentos. Un punto suelto es decimal.
  *  - 'amount': cantidades y dinero. Un punto suelto con 3 cifras detras y 1-3 delante
- *              (que no sean "0") son miles: 101.692 = 101692.
+ *              (que no sean "0") son miles: 234.567 = 234567.
  */
 export type NumberKind = 'price' | 'amount';
 

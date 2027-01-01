@@ -11,7 +11,7 @@ import {
 } from './csv';
 import { catalogSymbol, findInstrument, toCatalogQuantity } from './instruments';
 
-/* Presets bloqueados con exportaciones reales de TradingView Paper Trading
+/* Presets del formato de TradingView Paper Trading
    (cuenta en EUR, forex en unidades, símbolos con prefijo FX_IDC: / OANDA:). */
 
 export type TradingViewFormat = 'order-history' | 'trade-list' | 'balance-history' | 'account-log' | 'unknown';
