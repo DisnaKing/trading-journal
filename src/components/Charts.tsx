@@ -74,13 +74,55 @@ export function EquityChart({
   const gridValues = Array.from({ length: ticks + 1 }, (_, i) => min + ((max - min) / ticks) * i);
 
   const active = hover !== null ? points[hover] : null;
+  const start = points[0].balance;
+  const end = points[points.length - 1].balance;
+  const peak = Math.max(...points.map((point) => point.balance));
+  let maxDrawdown = 0;
+  let peakSoFar = points[0].balance;
+  for (const point of points) {
+    peakSoFar = Math.max(peakSoFar, point.balance);
+    maxDrawdown = Math.max(maxDrawdown, peakSoFar - point.balance);
+  }
+  const summary = `Curva de capital: inicio ${money(start, currency)}, fin ${money(end, currency)}, máximo ${money(peak, currency)}, máxima caída ${money(maxDrawdown, currency)}.`;
+
+  const moveHover = (delta: number) => {
+    setHover((current) => {
+      const base = current ?? points.length - 1;
+      return Math.min(points.length - 1, Math.max(0, base + delta));
+    });
+  };
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
+      <div
+        role="img"
+        tabIndex={0}
+        aria-label={
+          active
+            ? `${summary} Punto seleccionado: ${shortDate(active.day)}, ${money(active.balance, currency)}.`
+            : summary
+        }
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            moveHover(1);
+          } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            moveHover(-1);
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            setHover(0);
+          } else if (event.key === 'End') {
+            event.preventDefault();
+            setHover(points.length - 1);
+          }
+        }}
+      >
       <svg
         className="chart"
         width={width}
         height={height}
+        aria-hidden="true"
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
@@ -163,6 +205,32 @@ export function EquityChart({
           )}
         </div>
       )}
+      </div>
+      <details className="chart-data">
+        <summary>Ver datos de la curva</summary>
+        <table className="table">
+          <caption className="sr-only">Datos de la curva de capital</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col" className="right">Balance</th>
+              <th scope="col" className="right">Resultado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((point) => (
+              <tr key={point.day}>
+                <td>{shortDate(point.day)}</td>
+                <td className="right num">{money(point.balance, currency)}</td>
+                <td className={`right num ${point.pnl > 0 ? 'pos' : point.pnl < 0 ? 'neg' : ''}`}>
+                  {point.pnl > 0 ? '+' : ''}
+                  {money(point.pnl, currency)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </div>
   );
 }

@@ -311,10 +311,22 @@ export function Trades({
                     .map((item) => (
                       <tr key={item.id} onClick={() => setEditingMissed(item)} style={{ cursor: 'pointer' }}>
                         <td>
-                          <div>{shortDate(item.seenAt.slice(0, 10))}</div>
-                          <div className="faint" style={{ fontSize: 11 }}>
-                            {timeOnly(item.seenAt)}
-                          </div>
+                          <button
+                            type="button"
+                            className="row-open"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingMissed(item);
+                            }}
+                          >
+                            <span>{shortDate(item.seenAt.slice(0, 10))}</span>
+                            <span className="faint" style={{ fontSize: 11 }}>
+                              {timeOnly(item.seenAt)}
+                            </span>
+                            <span className="sr-only">
+                              {item.symbol}, {shortDate(item.seenAt.slice(0, 10))}
+                            </span>
+                          </button>
                         </td>
                         <td>
                           <span className="sym">{item.symbol}</span>

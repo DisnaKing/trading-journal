@@ -242,9 +242,9 @@ export function TradeDetail({
             <span className="card-sub spacer">{trade.images.length}</span>
           </div>
           <div className="trade-shots">
-            {trade.images.map((src) => (
+            {trade.images.map((src, index) => (
               <button key={src} className="trade-shot" onClick={() => setZoom(src)} type="button">
-                <img src={src} alt="" />
+                <img src={src} alt={`Captura ${index + 1} de ${trade.symbol}`} />
               </button>
             ))}
           </div>

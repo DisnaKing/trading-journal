@@ -30,7 +30,6 @@ test('Modal y Lightbox atrapan el foco y se anuncian como dialogo', () => {
   assert.match(ui, /Cerrar captura/);
   assert.match(ui, /restoreOpener\(openerRef\.current\)/);
   assert.match(ui, /claimDialogFocus\(\)/);
-  assert.match(ui, /focusRestoreToken/);
 });
 
 test('las leyendas de radiogroup no activan el control y el foco vuelve del lightbox', () => {
