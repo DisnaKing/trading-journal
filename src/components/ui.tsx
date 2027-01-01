@@ -62,10 +62,20 @@ function rememberOpener() {
   lastOpener = active;
 }
 
+let focusRestoreToken = 0;
+
 function restoreOpener(opener: HTMLElement | null) {
+  const token = ++focusRestoreToken;
   queueMicrotask(() => {
+    // StrictMode desmonta y vuelve a montar: una restauración vieja no debe
+    // robar el foco al diálogo que acaba de abrirse otra vez.
+    if (token !== focusRestoreToken) return;
     if (opener?.isConnected) opener.focus();
   });
+}
+
+function claimDialogFocus() {
+  focusRestoreToken++;
 }
 
 let lastLightboxOpener: HTMLElement | null = null;
@@ -151,6 +161,7 @@ export function Modal({
   if (!openerRef.current) openerRef.current = lastOpener;
 
   useEffect(() => {
+    claimDialogFocus();
     setRootInert(true);
     const dialog = dialogRef.current;
     const preferred =
@@ -626,10 +637,14 @@ export function Lightbox({ src, onClose, alt = 'Captura ampliada' }: { src: stri
   if (!openerRef.current) openerRef.current = lastLightboxOpener;
 
   useEffect(() => {
+    claimDialogFocus();
     const root = document.getElementById('root');
     const alreadyInert = Boolean(root?.hasAttribute('inert'));
     if (!alreadyInert) setRootInert(true);
     closeRef.current?.focus();
+    const frame = requestAnimationFrame(() => {
+      if (document.querySelector('[data-lightbox]')) closeRef.current?.focus();
+    });
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -642,6 +657,7 @@ export function Lightbox({ src, onClose, alt = 'Captura ampliada' }: { src: stri
     };
     window.addEventListener('keydown', onKey, true);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener('keydown', onKey, true);
       if (!alreadyInert) setRootInert(false);
       restoreOpener(openerRef.current);

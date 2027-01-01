@@ -29,6 +29,8 @@ test('Modal y Lightbox atrapan el foco y se anuncian como dialogo', () => {
   assert.match(ui, /role="dialog"/);
   assert.match(ui, /Cerrar captura/);
   assert.match(ui, /restoreOpener\(openerRef\.current\)/);
+  assert.match(ui, /claimDialogFocus\(\)/);
+  assert.match(ui, /focusRestoreToken/);
 });
 
 test('las leyendas de radiogroup no activan el control y el foco vuelve del lightbox', () => {
@@ -46,8 +48,8 @@ test('los filtros, radios y nombres accesibles de la fase 2 estan en el codigo',
   assert.match(trades, /aria-label="Buscar operaciones"/);
   assert.match(trades, /aria-label="Filtrar por resultado"/);
   assert.match(trades, /aria-label="Filtrar por estrategia"/);
-  assert.match(trades, /aria-label="Desde"/);
-  assert.match(trades, /aria-label="Hasta"/);
+  assert.match(trades, /aria-label="Desde" title="Desde"/);
+  assert.match(trades, /aria-label="Hasta" title="Hasta"/);
   assert.match(journals, /aria-label="Buscar en el diario"/);
   assert.match(journals, /aria-label="Filtrar por etiqueta"/);
   assert.match(settings, /Paso \$\{index \+ 1\} de la checklist previa/);
