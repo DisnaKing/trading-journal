@@ -24,7 +24,7 @@ const run = (command) => {
 };
 
 run('npx vite build');
-run(`npx electron-builder --win -c.directories.output=${JSON.stringify(staging)}`);
+run(`npx electron-builder --win --publish never -c.directories.output=${JSON.stringify(staging)}`);
 
 mkdirSync(release, { recursive: true });
 

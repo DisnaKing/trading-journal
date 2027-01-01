@@ -1,4 +1,4 @@
-import type { Database, ElectronApi, ExternalStatus, Failure } from '../types';
+import type { Database, ElectronApi, ExternalStatus, Failure, UpdateStatus } from '../types';
 import { emptyDatabase, migrateDb } from './migrate';
 
 /**
@@ -13,6 +13,15 @@ const EMPTY: Database = emptyDatabase();
 
 const NO_EXTERNAL: ExternalStatus = { folder: null, copyDir: null, lastOk: null, error: null, configError: null, busy: false };
 const DESKTOP_ONLY: Failure = { ok: false, error: 'Solo está disponible en la aplicación de escritorio.' };
+const BROWSER_UPDATE_STATUS: UpdateStatus = {
+  enabled: false,
+  status: 'disabled',
+  currentVersion: 'dev',
+  availableVersion: null,
+  percent: 0,
+  error: null,
+  message: 'Las actualizaciones solo están disponibles en la aplicación instalada.',
+};
 
 /** Versión corta de la validación de electron/db.js, para el modo navegador. */
 function validateBackup(parsed: unknown): Database | string {
@@ -147,6 +156,18 @@ const browserFallback: ElectronApi = {
   async openDataDir() {},
   async confirm(opts) {
     return window.confirm(`${opts.message || ''}\n\n${opts.detail || ''}`.trim());
+  },
+  async getUpdateStatus() {
+    return BROWSER_UPDATE_STATUS;
+  },
+  async checkForUpdates() {
+    return BROWSER_UPDATE_STATUS;
+  },
+  async installUpdate() {
+    return DESKTOP_ONLY;
+  },
+  onUpdateStatus() {
+    return () => {};
   },
 };
 

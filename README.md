@@ -1,7 +1,8 @@
 # Trading Journal
 
 Diario de trading de escritorio para Windows. Todo se guarda en tu ordenador:
-no hay servidor, ni cuenta, ni conexión a internet.
+no hay servidor ni cuenta. Hace falta internet solo para buscar e instalar
+actualizaciones.
 
 ## Qué hace
 
@@ -83,7 +84,59 @@ npm run dist
 
 Otros comandos: `npm run typecheck` revisa los tipos, `npm test` lanza las
 pruebas y `npm run icon` regenera el icono. En GitHub Actions se ejecutan
-el typecheck y las pruebas en cada push y pull request.
+el typecheck y las pruebas en cada push y pull request, y en Windows se
+comprueba que el instalador NSIS se genera con `latest.yml` y `.blockmap`.
+
+## Actualizaciones
+
+La aplicación instalada busca sola una versión nueva al arrancar y cada
+pocas horas. Si hay una, la descarga en segundo plano y pregunta:
+**Reiniciar y actualizar** o **Más tarde**. Nunca se reinicia sin que lo
+confirmes. En **Ajustes** ves la versión instalada y puedes pulsar
+**Buscar actualizaciones**.
+
+Los instaladores se publican como GitHub Release en este mismo repositorio,
+[DisnaKing/trading-journal](https://github.com/DisnaKing/trading-journal).
+La aplicación lee de ahí `latest.yml`, el `.exe` y el `.blockmap`. No lleva
+ningún token de GitHub: por eso el repositorio tiene que ser público.
+
+Tus datos siguen en `%APPDATA%\Trading Journal`. Ni la actualización ni la
+desinstalación los borran (`deleteAppDataOnUninstall` está desactivado).
+La descarga temporal va a `%LOCALAPPDATA%`, no a esa carpeta.
+
+### Puesta en marcha (una sola vez)
+
+Haz público el repositorio `DisnaKing/trading-journal`. Mientras sea
+privado, la aplicación instalada no puede leer las releases (no lleva
+token) y el workflow de publicación se detiene y lo dice.
+
+No hace falta ningún secreto extra: GitHub Actions publica con el
+`GITHUB_TOKEN` del propio workflow.
+
+### Publicar una versión nueva
+
+Cualquiera de estos dos caminos dispara el workflow **Release** en
+`windows-latest`: typecheck, pruebas, instalador NSIS y GitHub Release
+en este repositorio.
+
+- Sube la `version` de `package.json` en `main` (por ejemplo de `1.2.0` a
+  `1.3.0`) y haz push. El workflow crea la etiqueta `v1.3.0` y publica.
+- O crea y sube la etiqueta a mano, con la misma versión que `package.json`:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+Si esa versión ya está publicada, no se vuelve a subir. Si cambias la
+versión y además empujas la etiqueta, solo se genera un instalador.
+
+La primera release hay que instalarla a mano (las copias anteriores no
+tienen actualizador). A partir de esa, las siguientes llegan solas.
+
+Si el workflow falla después de crear la etiqueta, corrige el problema y
+vuelve a lanzar el job fallido, o borra la release incompleta y vuelve a
+empujar la etiqueta.
 
 ## Atajos
 
@@ -116,6 +169,7 @@ Las fechas son las de tu ordenador (hora local).
 
 Desde **Ajustes** puedes:
 
+- Ver la versión instalada y pulsar **Buscar actualizaciones**.
 - **Abrir la carpeta de datos.**
 - **Exportar copia**: eliges una carpeta y se crea dentro `trading-journal-FECHA-HORA` con `data.json` y `media/`.
 - **Importar copia**: acepta esa carpeta (su `data.json`) o cualquier `.json` suelto, incluidos los de `backups/`.
@@ -224,7 +278,7 @@ interfaz no tiene acceso a Node: todo lo que toca el disco pasa por el puente
 definido en `electron/preload.js`.
 
 ```
-electron/     proceso principal y puente con el sistema de ficheros
+electron/     proceso principal, actualizador y puente con el sistema de ficheros
 src/lib/      cálculo de métricas y disciplina, formato, almacenamiento
 src/components/  calendario, gráficos, formularios, editor de bloques
 src/views/    una carpeta por sección de la aplicación
