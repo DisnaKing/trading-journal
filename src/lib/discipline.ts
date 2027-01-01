@@ -1,5 +1,7 @@
 import type { Account, RiskPlan, Strategy, Trade } from '../types';
 import { type DayStat, closedTrades, todayKey, tradeDay } from './calc';
+import { fundedStatus, hasFundedRules } from './funded';
+import { money } from './format';
 
 /* Mide hasta qué punto se ha operado según lo planeado.
    Son dos cosas distintas y se calculan por separado:
@@ -432,6 +434,61 @@ export function liveDayStatus(
     if (breached) warnings.push(`Llevas ${used} pérdidas seguidas: el plan pide parar.`);
   }
 
+  if (account && hasFundedRules(account)) {
+    const funded = fundedStatus(account, scoped, day);
+    const currency = account.currency;
+    if (funded.dailyLossLimit !== null && funded.dailyLossLimit > 0) {
+      const used = funded.dailyPnl < 0 ? -funded.dailyPnl : 0;
+      const ratio = used / funded.dailyLossLimit;
+      const breached = funded.breached.includes('dailyLossLimit');
+      limits.push({
+        key: 'fundedDailyLoss',
+        label: 'Pérdida diaria de la cuenta',
+        used,
+        limit: funded.dailyLossLimit,
+        ratio,
+        breached,
+        detail: `${money(used, currency, 0)} / ${money(funded.dailyLossLimit, currency, 0)}`,
+      });
+      if (breached) warnings.push(`Has alcanzado la pérdida diaria de ${money(funded.dailyLossLimit, currency)} de esta cuenta.`);
+    }
+    if (funded.maxDrawdown !== null && funded.maxDrawdown > 0) {
+      const used = funded.drawdown;
+      const ratio = used / funded.maxDrawdown;
+      const breached = funded.breached.includes('maxDrawdown');
+      const mode = funded.drawdownMode === 'trailing' ? 'trailing' : 'estática';
+      limits.push({
+        key: 'fundedDrawdown',
+        label: `Pérdida máxima (${mode})`,
+        used,
+        limit: funded.maxDrawdown,
+        ratio,
+        breached,
+        detail: `${money(used, currency, 0)} / ${money(funded.maxDrawdown, currency, 0)}`,
+      });
+      if (breached) {
+        warnings.push(
+          funded.drawdownMode === 'trailing'
+            ? `El drawdown trailing ha llegado al máximo de ${money(funded.maxDrawdown, currency)}.`
+            : `La pérdida desde el capital inicial ha llegado al máximo de ${money(funded.maxDrawdown, currency)}.`
+        );
+      }
+    }
+    if (funded.minDays !== null && funded.minDays > 0) {
+      const used = funded.tradingDays;
+      const ratio = used / funded.minDays;
+      limits.push({
+        key: 'fundedMinDays',
+        label: 'Días mínimos',
+        used,
+        limit: funded.minDays,
+        ratio: Math.min(1, ratio),
+        breached: false,
+        detail: `${used} / ${funded.minDays}`,
+      });
+    }
+  }
+
   return {
     day,
     pnl,
@@ -507,6 +564,16 @@ export function warningsForSave(
       out.push({
         key: limit.key,
         message: `Esta pérdida deja ${limit.used} seguidas; el plan pide parar tras ${limit.limit}.`,
+      });
+    } else if (limit.key === 'fundedDailyLoss' && draft.closedAt) {
+      out.push({
+        key: limit.key,
+        message: `Con esta operación se alcanza la pérdida diaria de la cuenta (${limit.detail}).`,
+      });
+    } else if (limit.key === 'fundedDrawdown' && draft.closedAt) {
+      out.push({
+        key: limit.key,
+        message: `Con esta operación se alcanza la pérdida máxima de la cuenta (${limit.detail}).`,
       });
     }
   }

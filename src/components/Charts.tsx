@@ -175,7 +175,14 @@ export function BarList({
   emptyText = 'Sin datos todavía',
   max = 8,
 }: {
-  rows: { key: string; pnl: number; trades: number; winRate: number }[];
+  rows: {
+    key: string;
+    pnl: number;
+    trades: number;
+    winRate: number;
+    profitFactor?: number;
+    avgR?: number | null;
+  }[];
   currency: Currency;
   emptyText?: string;
   max?: number;
@@ -184,6 +191,7 @@ export function BarList({
 
   const visible = rows.slice(0, max);
   const scale = Math.max(...visible.map((r) => Math.abs(r.pnl)), 1);
+  const rich = visible.some((r) => r.profitFactor !== undefined);
 
   return (
     <div>
@@ -205,8 +213,15 @@ export function BarList({
             {row.pnl > 0 ? '+' : ''}
             {money(row.pnl, currency, 0)}
           </span>
-          <span className="value faint" style={{ width: 74 }}>
+          <span className="value faint" style={{ width: rich ? 168 : 74, fontSize: 11 }}>
             {row.trades} ops · {row.winRate.toFixed(0)}%
+            {row.profitFactor !== undefined && (
+              <>
+                {' · PF '}
+                {Number.isFinite(row.profitFactor) ? row.profitFactor.toFixed(2).replace('.', ',') : '∞'}
+                {row.avgR !== undefined && row.avgR !== null ? ` · ${row.avgR.toFixed(2).replace('.', ',')} R` : ''}
+              </>
+            )}
           </span>
         </div>
       ))}

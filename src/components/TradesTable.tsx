@@ -10,12 +10,14 @@ export function TradesTable({
   trades,
   currency,
   onEdit,
+  onOpen,
   showAccount,
   accountName,
 }: {
   trades: Trade[];
   currency: Currency;
   onEdit: (trade: Trade) => void;
+  onOpen?: (trade: Trade) => void;
   showAccount?: boolean;
   accountName?: (id: string | null) => string;
 }) {
@@ -77,7 +79,12 @@ export function TradesTable({
             const r = rMultiple(trade);
             const open = !trade.closedAt;
             return (
-              <tr key={trade.id} onDoubleClick={() => onEdit(trade)}>
+              <tr
+                key={trade.id}
+                onClick={() => (onOpen ? onOpen(trade) : onEdit(trade))}
+                onDoubleClick={() => onEdit(trade)}
+                style={{ cursor: 'pointer' }}
+              >
                 <td>
                   <div>{shortDate(tradeDay(trade))}</div>
                   <div className="faint" style={{ fontSize: 11 }}>
@@ -118,7 +125,26 @@ export function TradesTable({
                 </td>
                 <td>
                   <div className="actions">
-                    <button className="btn btn-ghost btn-icon" onClick={() => onEdit(trade)} title="Editar">
+                    {onOpen && (
+                      <button
+                        className="btn btn-ghost btn-icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpen(trade);
+                        }}
+                        title="Ver detalle"
+                      >
+                        <Eye size={13} />
+                      </button>
+                    )}
+                    <button
+                      className="btn btn-ghost btn-icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEdit(trade);
+                      }}
+                      title="Editar"
+                    >
                       <Pencil size={13} />
                     </button>
                   </div>

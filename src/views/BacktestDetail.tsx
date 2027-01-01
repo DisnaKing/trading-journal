@@ -13,10 +13,12 @@ export function BacktestDetail({
   id,
   onNewTrade,
   onEditTrade,
+  onOpenTrade,
 }: {
   id: string;
   onNewTrade: () => void;
   onEditTrade: (trade: Trade) => void;
+  onOpenTrade?: (trade: Trade) => void;
 }) {
   const backtest = useStore((s) => s.db.backtests.find((b) => b.id === id));
   const allTrades = useStore((s) => s.db.trades);
@@ -176,7 +178,7 @@ export function BacktestDetail({
             </div>
           )}
 
-          <TradesTable trades={trades} currency={currency} onEdit={onEditTrade} />
+          <TradesTable trades={trades} currency={currency} onEdit={onEditTrade} onOpen={onOpenTrade} />
         </>
       )}
 
