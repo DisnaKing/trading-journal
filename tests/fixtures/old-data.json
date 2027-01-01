@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "acc_old",
+      "name": "Cuenta antigua",
+      "broker": "Demo",
+      "currency": "USD",
+      "initialBalance": 50000,
+      "kind": "real",
+      "color": "#3d9bff",
+      "strategyId": "str_old",
+      "archived": false,
+      "createdAt": "2026-01-10T10:00:00.000Z"
+    }
+  ],
+  "strategies": [
+    {
+      "id": "str_old",
+      "name": "Ruptura",
+      "description": "",
+      "markets": "NQ",
+      "timeframe": "5m",
+      "steps": [],
+      "risk": {
+        "maxRiskPerTradePct": 1,
+        "maxRiskPerTradeAmount": null,
+        "minRiskReward": 2,
+        "maxTradesPerDay": 3,
+        "maxDailyLossPct": 3,
+        "maxConsecutiveLosses": 2
+      },
+      "color": "#39ff14",
+      "archived": false,
+      "createdAt": "2026-01-10T10:00:00.000Z",
+      "updatedAt": "2026-01-10T10:00:00.000Z"
+    }
+  ],
+  "trades": [
+    {
+      "id": "trd_auto_nq",
+      "accountId": "acc_old",
+      "backtestId": null,
+      "symbol": "NQ",
+      "direction": "long",
+      "openedAt": "2026-03-10T15:30",
+      "closedAt": "2026-03-10T16:00",
+      "quantity": 1,
+      "entryPrice": 18000,
+      "exitPrice": 18010,
+      "stopLoss": 17990,
+      "takeProfit": 18020,
+      "pnl": 10,
+      "fees": 0,
+      "riskAmount": 10,
+      "strategy": "",
+      "strategyId": null,
+      "stepsFollowed": [],
+      "stepsTotal": 0,
+      "session": "ny",
+      "tags": [],
+      "execution": null,
+      "notes": "calculado sin multiplicador",
+      "images": [],
+      "createdAt": "2026-03-10T16:00:00.000Z",
+      "updatedAt": "2026-03-10T16:00:00.000Z"
+    },
+    {
+      "id": "trd_manual_nq",
+      "accountId": "acc_old",
+      "backtestId": null,
+      "symbol": "NQ",
+      "direction": "long",
+      "openedAt": "2026-03-11T15:30",
+      "closedAt": "2026-03-11T16:00",
+      "quantity": 1,
+      "entryPrice": 18000,
+      "exitPrice": 18010,
+      "stopLoss": 17990,
+      "takeProfit": 18020,
+      "pnl": 195.5,
+      "fees": 4.5,
+      "riskAmount": 200,
+      "strategy": "Ruptura",
+      "strategyId": null,
+      "stepsFollowed": [],
+      "stepsTotal": 0,
+      "session": "ny",
+      "tags": [],
+      "execution": 4,
+      "notes": "resultado escrito a mano desde el broker",
+      "images": [],
+      "createdAt": "2026-03-11T16:00:00.000Z",
+      "updatedAt": "2026-03-11T16:00:00.000Z"
+    }
+  ],
+  "backtests": [],
+  "journals": [],
+  "settings": { "locale": "es-ES", "activeAccountId": "acc_old" }
+}

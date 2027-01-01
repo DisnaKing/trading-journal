@@ -36,16 +36,33 @@ export function rMultiple(trade: Trade): number | null {
   return trade.pnl / trade.riskAmount;
 }
 
-/** Resultado teorico de un trade a partir de precios y tamaño, menos comisiones. */
+/**
+ * Resultado teorico de un trade a partir de precios, tamaño y multiplicador
+ * del instrumento, menos comisiones. `multiplier` es el dinero que vale un
+ * movimiento de 1.0 en el precio por 1 de cantidad (NQ = 20, EURUSD lote = 100000).
+ */
 export function computePnl(
   direction: Trade['direction'],
   entryPrice: number,
   exitPrice: number,
   quantity: number,
-  fees: number
+  fees: number,
+  multiplier = 1
 ): number {
   const diff = direction === 'long' ? exitPrice - entryPrice : entryPrice - exitPrice;
-  return diff * quantity - (fees || 0);
+  const mult = Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1;
+  return diff * quantity * mult - (fees || 0);
+}
+
+/** Riesgo en dinero: distancia al stop × cantidad × multiplicador. */
+export function computeRisk(
+  entryPrice: number,
+  stopLoss: number,
+  quantity: number,
+  multiplier = 1
+): number {
+  const mult = Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1;
+  return Math.abs(entryPrice - stopLoss) * quantity * mult;
 }
 
 /* --------------------------- Metricas --------------------------- */
