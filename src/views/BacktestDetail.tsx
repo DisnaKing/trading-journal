@@ -68,7 +68,7 @@ export function BacktestDetail({
 
       <div className="card">
         <div className="card-head">
-          <h3 style={{ fontSize: 17 }}>{backtest.name}</h3>
+          <h2 style={{ fontSize: 17 }}>{backtest.name}</h2>
           <span className="card-sub spacer">
             {[backtest.instrument, backtest.timeframe, backtest.strategy].filter(Boolean).join(' · ')}
             {backtest.periodFrom || backtest.periodTo
@@ -151,13 +151,13 @@ export function BacktestDetail({
           <div className="split main-side">
             <div className="card">
               <div className="card-head">
-                <h3>Curva de la prueba</h3>
+                <h2>Curva de la prueba</h2>
               </div>
               <EquityChart points={curve} currency={currency} initialBalance={backtest.startingBalance} />
             </div>
             <div className="card">
               <div className="card-head">
-                <h3>Reparto</h3>
+                <h2>Reparto</h2>
               </div>
               <WinRateBar wins={metrics.wins} losses={metrics.losses} breakeven={metrics.breakeven} />
               <div style={{ marginTop: 16 }}>
@@ -172,19 +172,19 @@ export function BacktestDetail({
           {bySetup.length > 1 && (
             <div className="card">
               <div className="card-head">
-                <h3>Resultado por estrategia</h3>
+                <h2>Resultado por estrategia</h2>
               </div>
               <BarList rows={bySetup} currency={currency} />
             </div>
           )}
 
-          <TradesTable trades={trades} currency={currency} onEdit={onEditTrade} onOpen={onOpenTrade} />
+          <TradesTable trades={trades} currency={currency} onEdit={onEditTrade} onOpen={onOpenTrade} caption="Operaciones de la sesión de backtesting" />
         </>
       )}
 
       <div className="card">
         <div className="card-head">
-          <h3>Conclusiones</h3>
+          <h2>Conclusiones</h2>
           <span className="card-sub spacer">Se guarda solo</span>
         </div>
         <textarea

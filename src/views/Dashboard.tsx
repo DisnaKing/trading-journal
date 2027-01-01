@@ -133,7 +133,7 @@ export function Dashboard({
         return (
           <div className="card">
             <div className="card-head">
-              <h3>Checklist previa de hoy</h3>
+              <h2>Checklist previa de hoy</h2>
               <span className="card-sub spacer">
                 {done}/{items.length}
               </span>
@@ -244,7 +244,7 @@ export function Dashboard({
       <div className="split main-side">
         <div className="card">
           <div className="card-head">
-            <h3>Curva de capital</h3>
+            <h2>Curva de capital</h2>
             <span className="card-sub spacer">
               {greenDays} días verdes · {redDays} rojos
             </span>
@@ -254,10 +254,10 @@ export function Dashboard({
 
         <div className="card">
           <div className="card-head">
-            <h3>
+            <h2>
               <CalendarDays size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
               {longDate(selectedDay)}
-            </h3>
+            </h2>
             <button className="btn btn-sm spacer" onClick={() => writeJournalForDay()} title="Crear la entrada de journal de este día">
               <NotebookPen size={13} /> Journal
             </button>
@@ -318,14 +318,14 @@ export function Dashboard({
       <div className="split two">
         <div className="card">
           <div className="card-head">
-            <h3>Resultado por símbolo</h3>
+            <h2>Resultado por símbolo</h2>
           </div>
           <BarList rows={bySymbol} currency={currency} emptyText="Registra operaciones para ver el desglose" />
         </div>
 
         <div className="card">
           <div className="card-head">
-            <h3>Días destacados</h3>
+            <h2>Días destacados</h2>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <DayHighlight label="Mejor día" stat={bestDay} currency={currency} good />

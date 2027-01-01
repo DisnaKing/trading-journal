@@ -284,16 +284,17 @@ export function CsvImport({
           </p>
           <div className="table-wrap" style={{ maxHeight: 280, overflow: 'auto' }}>
             <table className="table">
+              <caption className="sr-only">Vista previa de la importación</caption>
               <thead>
                 <tr>
-                  <th>Símbolo</th>
-                  <th>Dir.</th>
-                  <th>Apertura</th>
-                  <th className="right">Cant.</th>
-                  <th className="right">Entrada</th>
-                  <th className="right">Salida</th>
-                  <th className="right">Resultado</th>
-                  <th>Estado</th>
+                  <th scope="col">Símbolo</th>
+                  <th scope="col">Dir.</th>
+                  <th scope="col">Apertura</th>
+                  <th scope="col" className="right">Cant.</th>
+                  <th scope="col" className="right">Entrada</th>
+                  <th scope="col" className="right">Salida</th>
+                  <th scope="col" className="right">Resultado</th>
+                  <th scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>

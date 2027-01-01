@@ -377,7 +377,7 @@ export function Empty({
   return (
     <div className="empty">
       <div className="empty-icon">{icon}</div>
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       <p>{text}</p>
       {action}
     </div>

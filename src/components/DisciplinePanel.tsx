@@ -24,10 +24,10 @@ export function DisciplinePanel({
     return (
       <div className="card">
         <div className="card-head">
-          <h3>
+          <h2>
             <Target size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
             Disciplina
-          </h3>
+          </h2>
         </div>
         <div style={{ textAlign: 'center', padding: '20px 0' }}>
           <p className="faint" style={{ fontSize: 13, maxWidth: 460, margin: '0 auto 12px' }}>
@@ -52,10 +52,10 @@ export function DisciplinePanel({
       {/* ------------------------- Cifras y riesgo ------------------------- */}
       <div className="card">
         <div className="card-head">
-          <h3>
+          <h2>
             <Target size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
             Disciplina
-          </h3>
+          </h2>
           {strategyName && <span className="card-sub spacer">{strategyName}</span>}
         </div>
 
@@ -159,7 +159,7 @@ export function DisciplinePanel({
       {/* --------------------------- Pasos del plan --------------------------- */}
       <div className="card">
         <div className="card-head">
-          <h3>Pasos que más te saltas</h3>
+          <h2>Pasos que más te saltas</h2>
         </div>
 
         {worstSteps.length === 0 ? (

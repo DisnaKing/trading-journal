@@ -42,7 +42,7 @@ export function Calendar({
   return (
     <div className="card">
       <div className="card-head">
-        <h3>Calendario</h3>
+        <h2>Calendario</h2>
         <div className="month-nav spacer">
           <button className="btn btn-ghost btn-icon" onClick={() => shift(-1)} aria-label="Mes anterior">
             <ChevronLeft size={16} />

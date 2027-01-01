@@ -250,7 +250,7 @@ function JournalCard({
         </button>
       </div>
 
-      <h4>{journal.title || 'Sin título'}</h4>
+      <h2>{journal.title || 'Sin título'}</h2>
       {excerpt && <p className="journal-excerpt">{excerpt}</p>}
 
       <div className="journal-meta">
