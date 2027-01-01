@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Archive, ArchiveRestore, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
-import type { Account, AccountKind, Currency } from '../types';
+import type { Account, AccountKind, Currency, DrawdownMode } from '../types';
 import { useStore } from '../store';
 import { computeMetrics } from '../lib/calc';
+import { fundedStatus } from '../lib/funded';
 import { money, percent, ratio } from '../lib/format';
 import { storage } from '../lib/storage';
 import { Empty, Field, Modal, NumberInput, useNumberValidity } from '../components/ui';
@@ -129,8 +130,8 @@ export function Accounts() {
                   </div>
                 </div>
 
-                {account.kind === 'fondeo' && (account.profitTarget || account.maxDrawdown) && (
-                  <FundedProgress account={account} pnl={metrics.netPnl} drawdown={metrics.maxDrawdown} />
+                {account.kind === 'fondeo' && (
+                  <FundedProgress account={account} trades={accountTrades} />
                 )}
 
                 <div className="mini-stats">
@@ -178,30 +179,24 @@ export function Accounts() {
   );
 }
 
-function FundedProgress({
-  account,
-  pnl,
-  drawdown,
-}: {
-  account: Account;
-  pnl: number;
-  drawdown: number;
-}) {
+function FundedProgress({ account, trades }: { account: Account; trades: import('../types').Trade[] }) {
+  const status = fundedStatus(account, trades);
+  if (!status.profitTarget && !status.maxDrawdown && !status.dailyLossLimit && !status.minDays) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-      {account.profitTarget ? (
+      {status.profitTarget ? (
         <div>
           <div className="row" style={{ fontSize: 11 }}>
             <span className="faint">Objetivo</span>
             <span className="spacer num">
-              {money(Math.max(0, pnl), account.currency, 0)} / {money(account.profitTarget, account.currency, 0)}
+              {money(Math.max(0, status.profit), account.currency, 0)} / {money(status.profitTarget, account.currency, 0)}
             </span>
           </div>
           <div className="bar-track" style={{ marginTop: 3 }}>
             <span
               className="bar-fill"
               style={{
-                width: `${Math.min(100, Math.max(0, (pnl / account.profitTarget) * 100))}%`,
+                width: `${Math.min(100, Math.max(0, (status.profit / status.profitTarget) * 100))}%`,
                 background: 'var(--green)',
               }}
             />
@@ -209,23 +204,45 @@ function FundedProgress({
         </div>
       ) : null}
 
-      {account.maxDrawdown ? (
+      {status.maxDrawdown ? (
         <div>
           <div className="row" style={{ fontSize: 11 }}>
-            <span className="faint">Pérdida máxima consumida</span>
+            <span className="faint">
+              Pérdida máxima {status.drawdownMode === 'trailing' ? 'trailing' : 'estática'}
+            </span>
             <span className="spacer num">
-              {money(drawdown, account.currency, 0)} / {money(account.maxDrawdown, account.currency, 0)}
+              {money(status.drawdown, account.currency, 0)} / {money(status.maxDrawdown, account.currency, 0)}
             </span>
           </div>
           <div className="bar-track" style={{ marginTop: 3 }}>
             <span
               className="bar-fill"
               style={{
-                width: `${Math.min(100, (drawdown / account.maxDrawdown) * 100)}%`,
-                background: drawdown / account.maxDrawdown > 0.7 ? 'var(--red)' : 'var(--amber)',
+                width: `${Math.min(100, (status.drawdown / status.maxDrawdown) * 100)}%`,
+                background: status.drawdown / status.maxDrawdown > 0.7 ? 'var(--red)' : 'var(--amber)',
               }}
             />
           </div>
+        </div>
+      ) : null}
+
+      {status.dailyLossLimit ? (
+        <div>
+          <div className="row" style={{ fontSize: 11 }}>
+            <span className="faint">Pérdida diaria</span>
+            <span className={`spacer num ${status.dailyPnl < 0 ? 'neg' : ''}`}>
+              {money(status.dailyPnl < 0 ? -status.dailyPnl : 0, account.currency, 0)} / {money(status.dailyLossLimit, account.currency, 0)}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {status.minDays ? (
+        <div className="row" style={{ fontSize: 11 }}>
+          <span className="faint">Días mínimos</span>
+          <span className="spacer num">
+            {status.tradingDays} / {status.minDays}
+          </span>
         </div>
       ) : null}
     </div>
@@ -256,6 +273,9 @@ function AccountForm({
     strategyId: account?.strategyId ?? null,
     profitTarget: account?.profitTarget ?? null,
     maxDrawdown: account?.maxDrawdown ?? null,
+    dailyLossLimit: account?.dailyLossLimit ?? null,
+    drawdownMode: account?.drawdownMode ?? (account?.kind === 'fondeo' ? 'static' : null),
+    minDays: account?.minDays ?? null,
     notes: account?.notes ?? '',
     archived: account?.archived ?? false,
   }));
@@ -371,6 +391,22 @@ function AccountForm({
             </Field>
             <Field label="Pérdida máxima permitida" hint="Opcional">
               <NumberInput kind="amount" value={form.maxDrawdown ?? null} onChange={(v) => set('maxDrawdown', v)} />
+            </Field>
+            <Field label="Tipo de pérdida máxima">
+              <select
+                className="select"
+                value={form.drawdownMode ?? 'static'}
+                onChange={(e) => set('drawdownMode', e.target.value as DrawdownMode)}
+              >
+                <option value="static">Estática (desde el capital inicial)</option>
+                <option value="trailing">Trailing (desde el máximo de equity)</option>
+              </select>
+            </Field>
+            <Field label="Pérdida máxima diaria" hint="En dinero. Aparece en la jornada de hoy">
+              <NumberInput kind="amount" value={form.dailyLossLimit ?? null} onChange={(v) => set('dailyLossLimit', v)} />
+            </Field>
+            <Field label="Días mínimos" hint="Días con al menos una operación cerrada">
+              <NumberInput kind="amount" value={form.minDays ?? null} onChange={(v) => set('minDays', v)} />
             </Field>
           </div>
         )}

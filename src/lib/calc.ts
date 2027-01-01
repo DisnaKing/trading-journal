@@ -329,34 +329,239 @@ export interface GroupStat {
   pnl: number;
   wins: number;
   winRate: number;
+  profitFactor: number;
+  expectancy: number;
+  avgR: number | null;
+  grossProfit: number;
+  grossLoss: number;
+}
+
+interface GroupAcc {
+  trades: number;
+  pnl: number;
+  wins: number;
+  grossProfit: number;
+  grossLoss: number;
+  rSum: number;
+  rCount: number;
+}
+
+function emptyGroup(): GroupAcc {
+  return { trades: 0, pnl: 0, wins: 0, grossProfit: 0, grossLoss: 0, rSum: 0, rCount: 0 };
+}
+
+function finishGroup(key: string, value: GroupAcc): GroupStat {
+  return {
+    key,
+    trades: value.trades,
+    pnl: value.pnl,
+    wins: value.wins,
+    winRate: value.trades > 0 ? (value.wins / value.trades) * 100 : 0,
+    profitFactor: value.grossLoss > 0 ? value.grossProfit / value.grossLoss : value.grossProfit > 0 ? Infinity : 0,
+    expectancy: value.trades > 0 ? value.pnl / value.trades : 0,
+    avgR: value.rCount > 0 ? value.rSum / value.rCount : null,
+    grossProfit: value.grossProfit,
+    grossLoss: value.grossLoss,
+  };
+}
+
+function addToGroup(entry: GroupAcc, trade: Trade) {
+  entry.trades++;
+  entry.pnl += trade.pnl;
+  if (trade.pnl > 0) {
+    entry.wins++;
+    entry.grossProfit += trade.pnl;
+  } else if (trade.pnl < 0) {
+    entry.grossLoss += Math.abs(trade.pnl);
+  }
+  const r = rMultiple(trade);
+  if (r !== null) {
+    entry.rSum += r;
+    entry.rCount++;
+  }
 }
 
 /** Rendimiento agrupado por simbolo, estrategia, sesion, etiqueta... */
 export function groupPerformance(trades: Trade[], keyOf: (t: Trade) => string | string[]): GroupStat[] {
-  const map = new Map<string, { trades: number; pnl: number; wins: number }>();
+  const map = new Map<string, GroupAcc>();
 
   for (const trade of closedTrades(trades)) {
     const raw = keyOf(trade);
     const keys = Array.isArray(raw) ? raw : [raw];
     for (const key of keys) {
       if (!key) continue;
-      const entry = map.get(key) || { trades: 0, pnl: 0, wins: 0 };
-      entry.trades++;
-      entry.pnl += trade.pnl;
-      if (trade.pnl > 0) entry.wins++;
+      const entry = map.get(key) || emptyGroup();
+      addToGroup(entry, trade);
       map.set(key, entry);
     }
   }
 
+  return [...map.entries()].map(([key, value]) => finishGroup(key, value)).sort((a, b) => b.pnl - a.pnl);
+}
+
+/** Minutos entre apertura y cierre. Null si sigue abierta o las fechas no cuadran. */
+export function durationMinutes(trade: Trade): number | null {
+  if (!trade.closedAt) return null;
+  const ms = new Date(trade.closedAt).getTime() - new Date(trade.openedAt).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  return ms / 60000;
+}
+
+export const DURATION_BUCKETS = [
+  'Menos de 5 min',
+  '5–15 min',
+  '15–60 min',
+  '1–4 h',
+  'Más de 4 h',
+  'Varios días',
+] as const;
+
+export function durationBucket(trade: Trade): string | null {
+  const minutes = durationMinutes(trade);
+  if (minutes === null) return null;
+  const openDay = trade.openedAt.slice(0, 10);
+  const closeDay = (trade.closedAt || trade.openedAt).slice(0, 10);
+  if (openDay !== closeDay) return 'Varios días';
+  if (minutes < 5) return 'Menos de 5 min';
+  if (minutes < 15) return '5–15 min';
+  if (minutes < 60) return '15–60 min';
+  if (minutes < 240) return '1–4 h';
+  return 'Más de 4 h';
+}
+
+/** Resultado por duración de la operación, en el orden de los tramos. */
+export function durationPerformance(trades: Trade[]): GroupStat[] {
+  const stats = groupPerformance(trades, (trade) => durationBucket(trade) || '');
+  return stats.sort((a, b) => DURATION_BUCKETS.indexOf(a.key as (typeof DURATION_BUCKETS)[number]) - DURATION_BUCKETS.indexOf(b.key as (typeof DURATION_BUCKETS)[number]));
+}
+
+export interface MistakeCost {
+  key: string;
+  trades: number;
+  pnl: number;
+  /** Suma de las pérdidas de las operaciones con este error (número positivo). */
+  cost: number;
+  avgR: number | null;
+}
+
+/** Coste de cada error: resultado total y pérdidas asociadas. */
+export function mistakeCosts(trades: Trade[]): MistakeCost[] {
+  const map = new Map<string, { trades: number; pnl: number; cost: number; rSum: number; rCount: number }>();
+  for (const trade of closedTrades(trades)) {
+    const tags = Array.isArray(trade.mistakeTags) ? trade.mistakeTags : [];
+    for (const key of tags) {
+      if (!key) continue;
+      const entry = map.get(key) || { trades: 0, pnl: 0, cost: 0, rSum: 0, rCount: 0 };
+      entry.trades++;
+      entry.pnl += trade.pnl;
+      if (trade.pnl < 0) entry.cost += Math.abs(trade.pnl);
+      const r = rMultiple(trade);
+      if (r !== null) {
+        entry.rSum += r;
+        entry.rCount++;
+      }
+      map.set(key, entry);
+    }
+  }
   return [...map.entries()]
     .map(([key, value]) => ({
       key,
       trades: value.trades,
       pnl: value.pnl,
-      wins: value.wins,
-      winRate: value.trades > 0 ? (value.wins / value.trades) * 100 : 0,
+      cost: value.cost,
+      avgR: value.rCount > 0 ? value.rSum / value.rCount : null,
     }))
-    .sort((a, b) => b.pnl - a.pnl);
+    .sort((a, b) => b.cost - a.cost || a.pnl - b.pnl);
+}
+
+/**
+ * Excursión en dinero a partir de un precio anotado a mano.
+ * MAE y MFE se devuelven siempre como cantidades positivas.
+ */
+export function excursionMoney(
+  trade: Pick<Trade, 'direction' | 'entryPrice' | 'quantity'>,
+  price: number | null,
+  multiplier: number,
+  kind: 'mae' | 'mfe'
+): number | null {
+  if (price === null || !Number.isFinite(price) || !trade.entryPrice || trade.quantity <= 0) return null;
+  const mult = Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1;
+  const raw =
+    trade.direction === 'long' ? (price - trade.entryPrice) * trade.quantity * mult : (trade.entryPrice - price) * trade.quantity * mult;
+  if (kind === 'mae') return Math.max(0, -raw);
+  return Math.max(0, raw);
+}
+
+export function excursionR(money: number | null, riskAmount: number | null): number | null {
+  if (money === null || !riskAmount || riskAmount <= 0) return null;
+  return money / riskAmount;
+}
+
+export interface MaeMfeReport {
+  withMae: number;
+  withMfe: number;
+  avgMaeR: number | null;
+  avgMfeR: number | null;
+  /** Operaciones cuyo MAE superó el riesgo del stop (el stop se quedó corto o no se respetó). */
+  maeBeyondStop: number;
+  /** El MFE llegó al objetivo pero la salida se quedó por debajo. */
+  leftOnTable: number;
+  /** Media de R realizada / MFE en R, cuando hay MFE. */
+  captureRatio: number | null;
+}
+
+export function maeMfeReport(
+  trades: Trade[],
+  multiplierOf: (trade: Trade) => number
+): MaeMfeReport {
+  let maeSum = 0;
+  let maeCount = 0;
+  let mfeSum = 0;
+  let mfeCount = 0;
+  let maeBeyondStop = 0;
+  let leftOnTable = 0;
+  let captureSum = 0;
+  let captureCount = 0;
+
+  for (const trade of closedTrades(trades)) {
+    const mult = multiplierOf(trade);
+    const mae = excursionMoney(trade, trade.maePrice ?? null, mult, 'mae');
+    const mfe = excursionMoney(trade, trade.mfePrice ?? null, mult, 'mfe');
+    const maeR = excursionR(mae, trade.riskAmount);
+    const mfeR = excursionR(mfe, trade.riskAmount);
+    const realizedR = rMultiple(trade);
+
+    if (maeR !== null) {
+      maeSum += maeR;
+      maeCount++;
+      if (maeR > 1.02) maeBeyondStop++;
+    }
+    if (mfeR !== null) {
+      mfeSum += mfeR;
+      mfeCount++;
+      if (realizedR !== null && mfeR > 0) {
+        captureSum += realizedR / mfeR;
+        captureCount++;
+      }
+    }
+    if (mfe !== null && trade.takeProfit !== null && trade.exitPrice !== null) {
+      const targetHit =
+        trade.direction === 'long' ? (trade.mfePrice as number) >= trade.takeProfit : (trade.mfePrice as number) <= trade.takeProfit;
+      const exitedEarly =
+        trade.direction === 'long' ? trade.exitPrice < trade.takeProfit - 1e-10 : trade.exitPrice > trade.takeProfit + 1e-10;
+      if (targetHit && exitedEarly) leftOnTable++;
+    }
+  }
+
+  return {
+    withMae: maeCount,
+    withMfe: mfeCount,
+    avgMaeR: maeCount ? maeSum / maeCount : null,
+    avgMfeR: mfeCount ? mfeSum / mfeCount : null,
+    maeBeyondStop,
+    leftOnTable,
+    captureRatio: captureCount ? captureSum / captureCount : null,
+  };
 }
 
 /** Resultado por dia de la semana (lunes a domingo). */

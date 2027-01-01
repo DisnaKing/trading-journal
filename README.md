@@ -12,17 +12,22 @@ no hay servidor, ni cuenta, ni conexión a internet.
   Completan la pantalla la curva de capital, el detalle del día que selecciones
   y el desglose por símbolo.
 - **Operaciones** — todas tus entradas con buscador y filtros por resultado,
-  estrategia y fechas. Cada operación guarda precios, tamaño, comisiones, stop,
-  riesgo, múltiplo de R, sesión de mercado, estrategia, etiquetas, una nota de
-  ejecución de 1 a 5, texto libre y capturas de pantalla.
+  estrategia y fechas. Un clic abre el detalle (capturas grandes, checklist,
+  notas, riesgo y R) y el lápiz sigue sirviendo para editar. Cada operación
+  guarda precios, tamaño, comisiones, stop, riesgo, múltiplo de R, MAE/MFE
+  anotados a mano, sesión, estrategia, etiquetas del setup, errores,
+  emoción antes y después, una nota de ejecución de 1 a 5, texto libre y
+  capturas. También puedes anotar setups vistos y no tomados, y exportar
+  las operaciones a CSV.
 - **Estadísticas** — rendimiento por símbolo, estrategia, sesión, día de la
-  semana, hora de entrada, etiqueta, dirección y mes, reparto por múltiplo de R
-  y la relación entre lo bien que ejecutaste el plan y lo que ganaste.
+  semana, hora de entrada, etiqueta, dirección, duración y mes, con factor
+  de beneficio, esperanza y R media en cada grupo. Incluye el coste de cada
+  error, el análisis de MAE/MFE y los setups no tomados por estrategia.
 - **Cuentas** — tantas como quieras, cada una con su broker, moneda, capital
   inicial, color y una estrategia por defecto. En cada operación puedes elegir
-  otra estrategia. Las de fondeo muestran
-  además el progreso hacia el objetivo y cuánta pérdida máxima llevas
-  consumida. Puedes ver una cuenta sola o todas juntas.
+  otra estrategia. Las de fondeo llevan objetivo, pérdida diaria, pérdida
+  máxima estática o trailing y días mínimos; esos límites aparecen también
+  en la jornada de hoy. Puedes ver una cuenta sola o todas juntas.
 - **Estrategias** — cada estrategia son sus pasos de ejecución y sus límites de
   riesgo. Los pasos aparecen como checklist al guardar cada operación y algunos
   pueden marcarse como críticos. Los límites (riesgo máximo por operación,
@@ -46,9 +51,10 @@ no hay servidor, ni cuenta, ni conexión a internet.
   tocan el resultado de tus cuentas reales. Cada sesión tiene su propia curva,
   sus estadísticas y un espacio para las conclusiones.
 - **Diario** — entradas con bloques: títulos, texto, imágenes con pie de foto,
-  checklists, citas, separadores y operaciones enlazadas. Arrastra capturas o
-  pégalas con `Ctrl+V` en cualquier punto. Hay plantillas para la revisión
-  diaria, la semanal, el plan de trading y el análisis de un error.
+  checklists, citas, separadores y operaciones enlazadas. Cada entrada del
+  día lleva la checklist previa a la sesión (editable en Ajustes). Arrastra
+  capturas o pégalas con `Ctrl+V` en cualquier punto. Hay plantillas para
+  la revisión diaria, la semanal, el plan de trading y el análisis de un error.
 
 ## Cómo se usa
 

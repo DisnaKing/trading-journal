@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import type { Account, Backtest, CsvMapping, Database, ExternalStatus, Instrument, Journal, RecoveryNotice, Strategy, Trade } from './types';
+import type { Account, Backtest, CsvMapping, Database, ExternalStatus, Instrument, Journal, MissedTrade, RecoveryNotice, Strategy, Trade } from './types';
 import { storage } from './lib/storage';
 import { createSaver, type Saver } from './lib/saver';
 import { nowIso, uid } from './lib/id';
@@ -44,7 +44,8 @@ export type View =
   | { name: 'journal'; id: string }
   | { name: 'stats' }
   | { name: 'instruments' }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'trade'; id: string };
 
 interface State {
   db: Database;
@@ -86,6 +87,10 @@ interface State {
   updateTrade(id: string, patch: Partial<Trade>): void;
   deleteTrade(id: string): void;
 
+  addMissedTrade(data: Omit<MissedTrade, 'id' | 'createdAt' | 'updatedAt'>): MissedTrade;
+  updateMissedTrade(id: string, patch: Partial<MissedTrade>): void;
+  deleteMissedTrade(id: string): void;
+
   addInstrument(data: Omit<Instrument, 'id'>): Instrument;
   updateInstrument(id: string, patch: Partial<Instrument>): void;
   deleteInstrument(id: string): void;
@@ -103,6 +108,7 @@ interface State {
   deleteJournal(id: string): void;
 
   replaceDb(db: Database): void;
+  updateSettings(patch: Partial<Database['settings']>): void;
 }
 
 export const useStore = create<State>((set, get) => {
@@ -162,7 +168,11 @@ export const useStore = create<State>((set, get) => {
         activeAccountId: stillExists ? saved : null,
       });
       // Persistir la migración (versión, catálogo, estrategia por operación).
-      if ((loaded.db.version ?? 1) < db.version || !Array.isArray((loaded.db as Database).instruments)) {
+      if (
+        (loaded.db.version ?? 1) < db.version ||
+        !Array.isArray((loaded.db as Database).instruments) ||
+        !Array.isArray((loaded.db as Database).missedTrades)
+      ) {
         scheduleSave(db);
       }
     },
@@ -216,6 +226,7 @@ export const useStore = create<State>((set, get) => {
         accounts: db.accounts.filter((a) => a.id !== id),
         // Los trades de esa cuenta se van con ella.
         trades: db.trades.filter((t) => t.accountId !== id),
+        missedTrades: db.missedTrades.filter((t) => t.accountId !== id),
         // Los journals sobreviven, pero pierden el vinculo.
         journals: db.journals.map((j) => (j.accountId === id ? { ...j, accountId: null } : j)),
       }));
@@ -248,6 +259,7 @@ export const useStore = create<State>((set, get) => {
         // Las operaciones conservan el nombre y el porcentaje que ya tenían:
         // lo que se hizo aquel día no cambia porque hoy borres la estrategia.
         trades: db.trades.map((t) => (t.strategyId === id ? { ...t, strategyId: null } : t)),
+        missedTrades: db.missedTrades.map((t) => (t.strategyId === id ? { ...t, strategyId: null } : t)),
       }));
     },
 
@@ -284,6 +296,23 @@ export const useStore = create<State>((set, get) => {
       }));
     },
 
+    addMissedTrade(data) {
+      const missed: MissedTrade = { ...data, id: uid('msd'), createdAt: nowIso(), updatedAt: nowIso() };
+      mutate((db) => ({ ...db, missedTrades: [...db.missedTrades, missed] }));
+      return missed;
+    },
+
+    updateMissedTrade(id, patch) {
+      mutate((db) => ({
+        ...db,
+        missedTrades: db.missedTrades.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: nowIso() } : t)),
+      }));
+    },
+
+    deleteMissedTrade(id) {
+      mutate((db) => ({ ...db, missedTrades: db.missedTrades.filter((t) => t.id !== id) }));
+    },
+
     /* -------------------------- Backtesting -------------------------- */
 
     addBacktest(data) {
@@ -312,7 +341,13 @@ export const useStore = create<State>((set, get) => {
     /* ---------------------------- Journals ---------------------------- */
 
     addJournal(data) {
-      const journal: Journal = { ...data, id: uid('jrn'), createdAt: nowIso(), updatedAt: nowIso() };
+      const journal: Journal = {
+        ...data,
+        preSession: data.preSession ?? get().db.settings.preSessionTemplate.map((item) => ({ ...item, done: false })),
+        id: uid('jrn'),
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      };
       mutate((db) => ({ ...db, journals: [...db.journals, journal] }));
       return journal;
     },
@@ -391,9 +426,13 @@ export const useStore = create<State>((set, get) => {
     },
 
     replaceDb(db) {
-      const merged: Database = migrateDb({ ...EMPTY_DB, ...db });
+      const merged: Database = migrateDb(db);
       set({ db: merged, activeAccountId: null });
       scheduleSave(merged);
+    },
+
+    updateSettings(patch) {
+      mutate((db) => ({ ...db, settings: { ...db.settings, ...patch } }));
     },
   };
 });

@@ -8,6 +8,7 @@ import type { AppInfo } from '../types';
 export function Settings({ onToast }: { onToast: (message: string) => void }) {
   const db = useStore((s) => s.db);
   const replaceDb = useStore((s) => s.replaceDb);
+  const updateSettings = useStore((s) => s.updateSettings);
   const dismissRecovered = useStore((s) => s.dismissRecovered);
   const external = useStore((s) => s.external);
   const setExternal = useStore((s) => s.setExternal);
@@ -70,6 +71,52 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
               Claro
             </button>
           </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <h3>Checklist previa a la sesión</h3>
+          <span className="card-sub spacer">Se copia al diario de cada día</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {db.settings.preSessionTemplate.map((item, index) => (
+            <div className="row" key={item.id} style={{ gap: 8 }}>
+              <input
+                className="input"
+                value={item.text}
+                onChange={(e) => {
+                  const preSessionTemplate = db.settings.preSessionTemplate.map((row, i) =>
+                    i === index ? { ...row, text: e.target.value } : row
+                  );
+                  updateSettings({ preSessionTemplate });
+                }}
+              />
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  updateSettings({
+                    preSessionTemplate: db.settings.preSessionTemplate.filter((_, i) => i !== index),
+                  })
+                }
+              >
+                Quitar
+              </button>
+            </div>
+          ))}
+          <button
+            className="btn btn-sm"
+            onClick={() =>
+              updateSettings({
+                preSessionTemplate: [
+                  ...db.settings.preSessionTemplate,
+                  { id: `pre_${Date.now()}`, text: 'Nuevo paso', done: false },
+                ],
+              })
+            }
+          >
+            Añadir paso
+          </button>
         </div>
       </div>
 

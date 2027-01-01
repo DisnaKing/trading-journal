@@ -1,9 +1,13 @@
 import {
   DB_VERSION,
+  defaultPreSessionTemplate,
   type Account,
+  type ChecklistItem,
   type CsvMapping,
   type Database,
   type Instrument,
+  type Journal,
+  type MissedTrade,
   type Strategy,
   type Trade,
 } from '../types';
@@ -22,11 +26,12 @@ export function emptyDatabase(): Database {
     accounts: [],
     strategies: [],
     trades: [],
+    missedTrades: [],
     backtests: [],
     journals: [],
     instruments: defaultInstruments(uid),
     csvMappings: [],
-    settings: { locale: 'es-ES', activeAccountId: null },
+    settings: { locale: 'es-ES', activeAccountId: null, preSessionTemplate: defaultPreSessionTemplate() },
   };
 }
 
@@ -54,6 +59,63 @@ function normalizeTrade(raw: Trade): Trade {
     fees: raw.fees || 0,
     pnl: typeof raw.pnl === 'number' ? raw.pnl : 0,
     importKey: raw.importKey ?? null,
+    mistakeTags: Array.isArray(raw.mistakeTags) ? raw.mistakeTags : [],
+    emotionBefore: typeof raw.emotionBefore === 'string' && raw.emotionBefore ? raw.emotionBefore : null,
+    emotionAfter: typeof raw.emotionAfter === 'string' && raw.emotionAfter ? raw.emotionAfter : null,
+    maePrice: typeof raw.maePrice === 'number' && Number.isFinite(raw.maePrice) ? raw.maePrice : null,
+    mfePrice: typeof raw.mfePrice === 'number' && Number.isFinite(raw.mfePrice) ? raw.mfePrice : null,
+  };
+}
+
+function normalizeAccount(raw: Account): Account {
+  return {
+    ...raw,
+    dailyLossLimit: raw.dailyLossLimit ?? null,
+    drawdownMode: raw.drawdownMode === 'trailing' ? 'trailing' : raw.kind === 'fondeo' ? (raw.drawdownMode ?? 'static') : (raw.drawdownMode ?? null),
+    minDays: raw.minDays ?? null,
+    profitTarget: raw.profitTarget ?? null,
+    maxDrawdown: raw.maxDrawdown ?? null,
+  };
+}
+
+function normalizeMissed(raw: MissedTrade): MissedTrade {
+  return {
+    ...raw,
+    accountId: raw.accountId ?? null,
+    strategy: typeof raw.strategy === 'string' ? raw.strategy : '',
+    strategyId: raw.strategyId ?? null,
+    session: raw.session || 'otra',
+    entryPrice: raw.entryPrice ?? null,
+    stopLoss: raw.stopLoss ?? null,
+    takeProfit: raw.takeProfit ?? null,
+    outcome: raw.outcome === 'objetivo' || raw.outcome === 'stop' || raw.outcome === 'otro' ? raw.outcome : 'sin-definir',
+    hypotheticalR: typeof raw.hypotheticalR === 'number' && Number.isFinite(raw.hypotheticalR) ? raw.hypotheticalR : null,
+    reason: typeof raw.reason === 'string' ? raw.reason : '',
+    notes: typeof raw.notes === 'string' ? raw.notes : '',
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    images: Array.isArray(raw.images) ? raw.images : [],
+  };
+}
+
+function normalizeChecklist(items: unknown): ChecklistItem[] {
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((item): item is ChecklistItem => Boolean(item) && typeof item === 'object')
+    .map((item) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `pre_${Math.random().toString(36).slice(2, 8)}`,
+      text: typeof item.text === 'string' ? item.text : '',
+      done: Boolean(item.done),
+    }));
+}
+
+function normalizeJournal(raw: Journal): Journal {
+  return {
+    ...raw,
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    blocks: Array.isArray(raw.blocks) ? raw.blocks : [],
+    preSession: normalizeChecklist(raw.preSession),
+    mood: raw.mood ?? null,
+    pinned: Boolean(raw.pinned),
   };
 }
 
@@ -151,12 +213,15 @@ function normalizeMapping(raw: CsvMapping): CsvMapping {
   };
 }
 
-/** Acepta un JSON antiguo o actual y devuelve una base completa en la versión vigente. */
+/**
+ * Acepta un JSON antiguo o actual y devuelve una base completa en la versión vigente.
+ * Sin `version` se trata como v1: pasa por el recálculo con multiplicador y por v3.
+ */
 export function migrateDb(input: unknown): Database {
   const raw = (input && typeof input === 'object' ? input : {}) as Partial<Database> & Record<string, unknown>;
   const fromVersion = typeof raw.version === 'number' ? raw.version : 1;
 
-  const accounts = asList<Account>(raw.accounts);
+  const accounts = asList<Account>(raw.accounts).map(normalizeAccount);
   const strategies = asList<Strategy>(raw.strategies);
   const freshInstall = accounts.length === 0 && asList(raw.trades).length === 0 && strategies.length === 0;
   const instruments = seedInstruments(asList<Instrument>(raw.instruments), fromVersion, freshInstall);
@@ -177,20 +242,24 @@ export function migrateDb(input: unknown): Database {
     });
   }
 
-  const settings = raw.settings && typeof raw.settings === 'object' ? raw.settings : { locale: 'es-ES', activeAccountId: null };
+  const settingsRaw = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+  const template = normalizeChecklist((settingsRaw as { preSessionTemplate?: unknown }).preSessionTemplate);
+  const settings = settingsRaw as { locale?: unknown; activeAccountId?: unknown };
 
   return {
     version: DB_VERSION,
     accounts,
     strategies,
     trades,
+    missedTrades: asList<MissedTrade>(raw.missedTrades).map(normalizeMissed),
     backtests: asList(raw.backtests),
-    journals: asList(raw.journals),
+    journals: asList<Journal>(raw.journals).map(normalizeJournal),
     instruments,
     csvMappings,
     settings: {
       locale: typeof settings.locale === 'string' ? settings.locale : 'es-ES',
       activeAccountId: typeof settings.activeAccountId === 'string' ? settings.activeAccountId : null,
+      preSessionTemplate: template.length ? template.map((item) => ({ ...item, done: false })) : defaultPreSessionTemplate(),
     },
   };
 }

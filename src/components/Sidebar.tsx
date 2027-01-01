@@ -44,7 +44,7 @@ export function Sidebar() {
 
   // La vista de detalle mantiene resaltada su seccion en el menu.
   const current: View['name'] =
-    view.name === 'backtest' ? 'backtests' : view.name === 'journal' ? 'journals' : view.name;
+    view.name === 'backtest' ? 'backtests' : view.name === 'journal' ? 'journals' : view.name === 'trade' ? 'trades' : view.name;
 
   let lastGroup = '';
 

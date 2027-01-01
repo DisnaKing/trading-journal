@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, CircleAlert, Target, Trash2, Zap } from 'lucide-react';
-import type { Account, Currency, Direction, MarketSession, Trade } from '../types';
+import { DEFAULT_EMOTIONS, DEFAULT_MISTAKE_TAGS, type Account, type Currency, type Direction, type MarketSession, type Trade } from '../types';
 import { computePnl, computeRisk } from '../lib/calc';
 import { gradeClass, plannedRiskReward, warningsForSave } from '../lib/discipline';
 import { money, number as fmtNumber } from '../lib/format';
@@ -45,6 +45,11 @@ function emptyDraft(accountId: string | null, backtestId: string | null, strateg
     stepsTotal: 0,
     session: 'londres',
     tags: [],
+    mistakeTags: [],
+    emotionBefore: null,
+    emotionAfter: null,
+    maePrice: null,
+    mfePrice: null,
     execution: null,
     notes: '',
     images: [],
@@ -60,6 +65,7 @@ export function TradeForm({
   knownSymbols,
   knownStrategies,
   knownTags,
+  knownMistakes,
   onSave,
   onDelete,
   onClose,
@@ -72,6 +78,7 @@ export function TradeForm({
   knownSymbols: string[];
   knownStrategies: string[];
   knownTags: string[];
+  knownMistakes?: string[];
   onSave: (draft: TradeDraft) => void;
   onDelete?: () => void;
   onClose: () => void;
@@ -650,8 +657,49 @@ export function TradeForm({
                 ))}
               </datalist>
             </Field>
-            <Field label="Etiquetas">
+            <Field label="Etiquetas del setup">
               <TagInput tags={draft.tags} onChange={(tags) => set('tags', tags)} suggestions={knownTags} />
+            </Field>
+            <Field label="Errores" hint="Separados de las etiquetas del setup, para medir su coste">
+              <TagInput
+                tags={draft.mistakeTags ?? []}
+                onChange={(mistakeTags) => set('mistakeTags', mistakeTags)}
+                suggestions={[...new Set([...DEFAULT_MISTAKE_TAGS, ...(knownMistakes ?? [])])]}
+              />
+            </Field>
+            <Field label="Emoción antes">
+              <input
+                className="input"
+                list="emotion-before-list"
+                placeholder="Calma, FOMO…"
+                value={draft.emotionBefore ?? ''}
+                onChange={(e) => set('emotionBefore', e.target.value || null)}
+              />
+              <datalist id="emotion-before-list">
+                {DEFAULT_EMOTIONS.map((item) => (
+                  <option key={item} value={item} />
+                ))}
+              </datalist>
+            </Field>
+            <Field label="Emoción después">
+              <input
+                className="input"
+                list="emotion-after-list"
+                placeholder="Alivio, frustración…"
+                value={draft.emotionAfter ?? ''}
+                onChange={(e) => set('emotionAfter', e.target.value || null)}
+              />
+              <datalist id="emotion-after-list">
+                {DEFAULT_EMOTIONS.map((item) => (
+                  <option key={item} value={item} />
+                ))}
+              </datalist>
+            </Field>
+            <Field label="MAE (precio)" hint="El peor precio en contra durante la operación">
+              <NumberInput kind="price" value={draft.maePrice} onChange={(v) => set('maePrice', v)} />
+            </Field>
+            <Field label="MFE (precio)" hint="El mejor precio a favor durante la operación">
+              <NumberInput kind="price" value={draft.mfePrice} onChange={(v) => set('mfePrice', v)} />
             </Field>
           </div>
 
