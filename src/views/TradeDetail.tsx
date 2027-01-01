@@ -140,7 +140,8 @@ export function TradeDetail({
           <div className="mini-stat">
             <span className="k">Stop / objetivo</span>
             <span className="v num">
-              {trade.stopLoss ?? '—'} / {trade.takeProfit ?? '—'}
+              {trade.stopLoss !== null ? fmtNumber(trade.stopLoss, 5).replace(/,?0+$/, '') : '—'} /{' '}
+              {trade.takeProfit !== null ? fmtNumber(trade.takeProfit, 5).replace(/,?0+$/, '') : '—'}
             </span>
           </div>
           <div className="mini-stat">
@@ -178,12 +179,17 @@ export function TradeDetail({
             </div>
           )}
           {trade.mistakeTags.length > 0 && (
-            <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
-              {trade.mistakeTags.map((tag) => (
-                <span className="badge amber" key={tag}>
-                  {tag}
-                </span>
-              ))}
+            <div style={{ marginTop: 12 }}>
+              <div className="faint" style={{ fontSize: 11, marginBottom: 6 }}>
+                Errores
+              </div>
+              <div className="row wrap" style={{ gap: 6 }}>
+                {trade.mistakeTags.map((tag) => (
+                  <span className="badge amber" key={tag}>
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </div>

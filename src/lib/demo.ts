@@ -13,7 +13,16 @@ function makeRandom(seed: number) {
   };
 }
 
-const SYMBOLS = ['NQ', 'ES', 'EURUSD', 'GBPUSD', 'XAUUSD', 'BTCUSD'];
+const SYMBOLS = ['NQ', 'ES', 'EURUSD', 'GBPUSD', 'XAUUSD'];
+
+/** Precios y multiplicadores alineados con el catálogo, para que MAE/MFE y el riesgo cuadren. */
+const SPECS: Record<string, { entry: number; decimals: number; point: number; stop: number }> = {
+  NQ: { entry: 18000, decimals: 2, point: 20, stop: 12 },
+  ES: { entry: 5000, decimals: 2, point: 50, stop: 4 },
+  EURUSD: { entry: 1.085, decimals: 5, point: 100_000, stop: 0.0012 },
+  GBPUSD: { entry: 1.265, decimals: 5, point: 100_000, stop: 0.0014 },
+  XAUUSD: { entry: 2320, decimals: 2, point: 100, stop: 4 },
+};
 const STRATEGIES = ['Ruptura de rango', 'Reversión a la media', 'Continuación de tendencia', 'FVG'];
 const TAGS = ['disciplina', 'sobreoperar', 'buena-entrada', 'stop-ajustado', 'noticia', 'paciencia'];
 const SESSIONS: Trade['session'][] = ['londres', 'ny', 'asia'];
@@ -47,26 +56,28 @@ function buildTrades(
     const closeDate = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute + holdMinutes);
     const closedAt = `${toDayKey(closeDate)}T${pad(closeDate.getHours())}:${pad(closeDate.getMinutes())}`;
 
-    const risk = 100 + Math.floor(random() * 100);
+    const symbol = pick(random, SYMBOLS);
+    const spec = SPECS[symbol];
+    const direction = random() > 0.5 ? 'long' : 'short';
+    const quantity = 1 + Math.floor(random() * 3);
+    const entryPrice = Number((spec.entry + (random() - 0.5) * spec.stop * 8).toFixed(spec.decimals));
+    const stopDistance = Number((spec.stop * (0.8 + random() * 0.5)).toFixed(spec.decimals));
+    const plannedRR = 1.2 + random() * 2;
+    const sign = direction === 'long' ? 1 : -1;
+    const stopLoss = Number((entryPrice - sign * stopDistance).toFixed(spec.decimals));
+    const takeProfit = Number((entryPrice + sign * stopDistance * plannedRR).toFixed(spec.decimals));
+    const risk = Number((stopDistance * quantity * spec.point).toFixed(2));
     const won = random() < winRate;
     // Las ganadoras rinden entre 1R y 3R; las perdedoras pierden entre 0,4R y 1,1R.
     const r = won ? 1 + random() * 2 : -(0.4 + random() * 0.7);
-    const pnl = Number((risk * r).toFixed(2));
-
-    const symbol = pick(random, SYMBOLS);
-    const direction = random() > 0.5 ? 'long' : 'short';
-    const entryPrice = Number((100 + random() * 900).toFixed(2));
-    const move = Number((entryPrice * (0.002 + random() * 0.01)).toFixed(2));
-    const exitPrice = Number(
-      (direction === 'long' ? entryPrice + (won ? move : -move) : entryPrice - (won ? move : -move)).toFixed(2)
-    );
-
-    // Stop y objetivo, para que el ratio beneficio/riesgo se pueda comprobar.
-    const stopDistance = Number((entryPrice * (0.003 + random() * 0.004)).toFixed(2));
-    const plannedRR = 1.2 + random() * 2;
-    const sign = direction === 'long' ? 1 : -1;
-    const stopLoss = Number((entryPrice - sign * stopDistance).toFixed(2));
-    const takeProfit = Number((entryPrice + sign * stopDistance * plannedRR).toFixed(2));
+    const fees = Number((2 + random() * 6).toFixed(2));
+    const pnl = Number((risk * r - fees).toFixed(2));
+    const exitMove = stopDistance * Math.abs(r);
+    const exitPrice = Number((entryPrice + sign * (won ? exitMove : -exitMove)).toFixed(spec.decimals));
+    const maeFrac = won ? 0.25 + random() * 0.55 : 0.7 + random() * 0.45;
+    const mfeFrac = Math.max(Math.abs(r), 0.4) + random() * 0.6;
+    const maePrice = Number((entryPrice - sign * stopDistance * maeFrac).toFixed(spec.decimals));
+    const mfePrice = Number((entryPrice + sign * stopDistance * mfeFrac).toFixed(spec.decimals));
 
     // Se siguen más pasos del plan en las operaciones ganadoras: es
     // justo la relación que la sección de disciplina debería enseñar.
@@ -84,13 +95,13 @@ function buildTrades(
       direction,
       openedAt,
       closedAt,
-      quantity: 1 + Math.floor(random() * 3),
+      quantity,
       entryPrice,
       exitPrice,
       stopLoss,
       takeProfit,
       pnl,
-      fees: Number((2 + random() * 6).toFixed(2)),
+      fees,
       riskAmount: risk,
       strategy: strategy ? strategy.name : pick(random, STRATEGIES),
       strategyId: strategy ? strategy.id : null,
@@ -101,8 +112,8 @@ function buildTrades(
       mistakeTags: !won && random() > 0.55 ? [pick(random, ['FOMO', 'Revancha', 'Stop movido', 'Salida temprana'])] : [],
       emotionBefore: pick(random, ['Calma', 'Confianza', 'Ansiedad', 'FOMO', 'Neutral']),
       emotionAfter: won ? pick(random, ['Calma', 'Confianza', 'Euforia']) : pick(random, ['Frustración', 'Miedo', 'Neutral']),
-      maePrice: Number((direction === 'long' ? entryPrice - stopDistance * (0.4 + random() * 0.8) : entryPrice + stopDistance * (0.4 + random() * 0.8)).toFixed(2)),
-      mfePrice: Number((direction === 'long' ? entryPrice + stopDistance * (0.6 + random() * plannedRR) : entryPrice - stopDistance * (0.6 + random() * plannedRR)).toFixed(2)),
+      maePrice,
+      mfePrice,
       execution: 1 + Math.floor(random() * 5),
       notes: '',
       images: [],
