@@ -185,7 +185,7 @@ function importOrderHistory(
     const fullyClosed = g.exitQty >= quantity - 1e-10;
     const exitPrice = fullyClosed && g.exitQty > 0 ? g.exitNotional / g.exitQty : null;
     const symbol = catalogSymbol(g.symbol, instruments);
-    const lots = toCatalogQuantity(findInstrument(instruments, symbol), quantity, 'auto');
+    const lots = toCatalogQuantity(findInstrument(instruments, symbol), quantity, 'units');
     const importKey = `tv:${tradeFingerprint({
       symbol,
       direction: g.direction,
@@ -211,7 +211,7 @@ function importOrderHistory(
       },
       instruments,
       existing,
-      'auto'
+      'units'
     );
   });
   return { trades, skipped };
@@ -276,7 +276,7 @@ function importTradeList(
     }
     const orderIds = [entry && col(entry, 'Order ID'), exit && col(exit, 'Order ID')].filter(Boolean);
     const canon = catalogSymbol(symbol, instruments);
-    const lots = toCatalogQuantity(findInstrument(instruments, canon), quantity, 'auto');
+    const lots = toCatalogQuantity(findInstrument(instruments, canon), quantity, 'units');
     const importKey = orderIds.length
       ? `tv:${canon}:${orderIds.join(',')}`
       : `tv:${tradeFingerprint({
@@ -307,7 +307,7 @@ function importTradeList(
         },
         instruments,
         existing,
-        'auto'
+        'units'
       )
     );
   }
