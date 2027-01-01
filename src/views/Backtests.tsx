@@ -71,12 +71,13 @@ export function Backtests() {
                     </div>
                   </div>
                   <div className="row spacer" style={{ gap: 2 }}>
-                    <button className="btn btn-ghost btn-icon" onClick={() => setEditing(backtest)} aria-label={`Editar ${backtest.name}`}>
+                    <button className="btn btn-ghost btn-icon" onClick={() => setEditing(backtest)} aria-label={`Editar ${backtest.name}`} title={`Editar ${backtest.name}`}>
                       <Pencil size={14} />
                     </button>
                     <button
                       className="btn btn-ghost btn-icon"
                       aria-label={`Eliminar ${backtest.name}`}
+                      title={`Eliminar ${backtest.name}`}
                       onClick={async () => {
                         const ok = await storage.confirm({
                           message: `¿Eliminar la sesión "${backtest.name}"?`,

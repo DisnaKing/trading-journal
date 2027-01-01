@@ -129,10 +129,10 @@ function StrategyCard({
           </div>
         </div>
         <div className="row spacer" style={{ gap: 2 }}>
-          <button className="btn btn-ghost btn-icon" onClick={onEdit} aria-label="Editar estrategia">
+          <button className="btn btn-ghost btn-icon" onClick={onEdit} aria-label="Editar estrategia" title="Editar estrategia">
             <Pencil size={14} />
           </button>
-          <button className="btn btn-ghost btn-icon" onClick={onDelete} aria-label="Eliminar estrategia">
+          <button className="btn btn-ghost btn-icon" onClick={onDelete} aria-label="Eliminar estrategia" title="Eliminar estrategia">
             <Trash2 size={14} />
           </button>
         </div>
@@ -330,6 +330,7 @@ function StrategyForm({
                     style={{ padding: 1 }}
                     onClick={() => moveStep(index, -1)}
                     aria-label={`Subir paso ${index + 1}`}
+                    title={`Subir paso ${index + 1}`}
                   >
                     <ArrowUp size={11} />
                   </button>
@@ -338,6 +339,7 @@ function StrategyForm({
                     style={{ padding: 1 }}
                     onClick={() => moveStep(index, 1)}
                     aria-label={`Bajar paso ${index + 1}`}
+                    title={`Bajar paso ${index + 1}`}
                   >
                     <ArrowDown size={11} />
                   </button>
@@ -365,6 +367,7 @@ function StrategyForm({
                   className={step.critical ? 'btn btn-sm' : 'btn btn-sm btn-ghost'}
                   style={step.critical ? { color: 'var(--amber)', borderColor: 'var(--amber)' } : undefined}
                   aria-label={step.critical ? 'Paso crítico' : 'Marcar como crítico'}
+                  title={step.critical ? 'Paso crítico' : 'Marcar como crítico'}
                   aria-pressed={step.critical}
                   onClick={() =>
                     setSteps(form.steps.map((s) => (s.id === step.id ? { ...s, critical: !s.critical } : s)))
@@ -377,6 +380,7 @@ function StrategyForm({
                   className="btn btn-ghost btn-icon"
                   onClick={() => setSteps(form.steps.filter((s) => s.id !== step.id))}
                   aria-label={`Quitar paso ${index + 1}`}
+                  title={`Quitar paso ${index + 1}`}
                 >
                   <X size={13} />
                 </button>

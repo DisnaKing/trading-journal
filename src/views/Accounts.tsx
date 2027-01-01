@@ -84,12 +84,13 @@ export function Accounts() {
                     </div>
                   </div>
                   <div className="row spacer" style={{ gap: 2 }}>
-                    <button className="btn btn-ghost btn-icon" onClick={() => setEditing(account)} aria-label={`Editar ${account.name}`}>
+                    <button className="btn btn-ghost btn-icon" onClick={() => setEditing(account)} aria-label={`Editar ${account.name}`} title={`Editar ${account.name}`}>
                       <Pencil size={14} />
                     </button>
                     <button
                       className="btn btn-ghost btn-icon"
                       aria-label={account.archived ? `Reactivar ${account.name}` : `Archivar ${account.name}`}
+                      title={account.archived ? `Reactivar ${account.name}` : `Archivar ${account.name}`}
                       onClick={() => updateAccount(account.id, { archived: !account.archived })}
                     >
                       {account.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
@@ -97,6 +98,7 @@ export function Accounts() {
                     <button
                       className="btn btn-ghost btn-icon"
                       aria-label={`Eliminar ${account.name}`}
+                      title={`Eliminar ${account.name}`}
                       onClick={async () => {
                         const ok = await storage.confirm({
                           message: `¿Eliminar la cuenta "${account.name}"?`,

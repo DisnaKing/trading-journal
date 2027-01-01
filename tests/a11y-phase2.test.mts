@@ -31,6 +31,17 @@ test('Modal y Lightbox atrapan el foco y se anuncian como dialogo', () => {
   assert.match(ui, /restoreOpener\(openerRef\.current\)/);
 });
 
+test('las leyendas de radiogroup no activan el control y el foco vuelve del lightbox', () => {
+  assert.match(ui, /className="field-caption"/);
+  assert.match(ui, /containsGroupControl/);
+  assert.match(ui, /grouped \? children : assignFieldControl/);
+  assert.doesNotMatch(ui, /id=\{n === tabValue \? field\?\.id/);
+  assert.match(ui, /rememberLightboxOpener/);
+  assert.match(ui, /lastLightboxOpener/);
+  assert.match(ui, /requestAnimationFrame/);
+  assert.match(ui, /querySelectorAll<HTMLElement>\('\[role="radio"\]'\)\[next\]\?\.focus\(\)/);
+});
+
 test('los filtros, radios y nombres accesibles de la fase 2 estan en el codigo', () => {
   assert.match(trades, /aria-label="Buscar operaciones"/);
   assert.match(trades, /aria-label="Filtrar por resultado"/);

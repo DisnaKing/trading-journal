@@ -140,13 +140,13 @@ export function BlockEditor({
       {blocks.map((block) => (
         <div className="block" key={block.id}>
           <div className="block-handle">
-            <button onClick={() => move(block.id, -1)} aria-label="Subir bloque">
+            <button onClick={() => move(block.id, -1)} aria-label="Subir bloque" title="Subir bloque">
               <ArrowUp size={12} />
             </button>
-            <button onClick={() => move(block.id, 1)} aria-label="Bajar bloque">
+            <button onClick={() => move(block.id, 1)} aria-label="Bajar bloque" title="Bajar bloque">
               <ArrowDown size={12} />
             </button>
-            <button onClick={() => remove(block.id)} aria-label="Eliminar bloque">
+            <button onClick={() => remove(block.id)} aria-label="Eliminar bloque" title="Eliminar bloque">
               <Trash2 size={12} />
             </button>
           </div>
@@ -296,7 +296,7 @@ function ChecklistBlock({
               else setItems(items.filter((i) => i.id !== item.id));
             }}
           />
-          <button onClick={() => setItems(items.filter((i) => i.id !== item.id))} aria-label={`Quitar punto ${index + 1}`}>
+          <button onClick={() => setItems(items.filter((i) => i.id !== item.id))} aria-label={`Quitar punto ${index + 1}`} title={`Quitar punto ${index + 1}`}>
             <X size={12} />
           </button>
         </div>

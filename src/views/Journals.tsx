@@ -252,6 +252,7 @@ function JournalCard({
             onTogglePin();
           }}
           aria-label={journal.pinned ? 'Quitar de destacados' : 'Destacar'}
+          title={journal.pinned ? 'Quitar de destacados' : 'Destacar'}
         >
           <Pin size={13} fill={journal.pinned ? 'currentColor' : 'none'} />
         </button>

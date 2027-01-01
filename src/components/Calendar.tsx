@@ -44,13 +44,13 @@ export function Calendar({
       <div className="card-head">
         <h2>Calendario</h2>
         <div className="month-nav spacer">
-          <button className="btn btn-ghost btn-icon" onClick={() => shift(-1)} aria-label="Mes anterior">
+          <button className="btn btn-ghost btn-icon" onClick={() => shift(-1)} aria-label="Mes anterior" title="Mes anterior">
             <ChevronLeft size={16} />
           </button>
           <span className="month-title">
             {monthName(month)} {year}
           </span>
-          <button className="btn btn-ghost btn-icon" onClick={() => shift(1)} aria-label="Mes siguiente">
+          <button className="btn btn-ghost btn-icon" onClick={() => shift(1)} aria-label="Mes siguiente" title="Mes siguiente">
             <ChevronRight size={16} />
           </button>
           <button

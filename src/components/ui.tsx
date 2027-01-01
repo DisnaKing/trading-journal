@@ -68,6 +68,15 @@ function restoreOpener(opener: HTMLElement | null) {
   });
 }
 
+let lastLightboxOpener: HTMLElement | null = null;
+
+function rememberLightboxOpener() {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return;
+  if (active.closest('[data-lightbox]')) return;
+  lastLightboxOpener = active;
+}
+
 type FieldA11y = {
   id: string;
   labelId: string;
@@ -79,6 +88,21 @@ const FieldContext = createContext<FieldA11y | null>(null);
 function describedBy(...ids: Array<string | undefined>) {
   const value = ids.filter(Boolean).join(' ');
   return value || undefined;
+}
+
+function containsGroupControl(node: ReactNode): boolean {
+  let found = false;
+  Children.forEach(node, (child) => {
+    if (!isValidElement(child) || found) return;
+    const type = child.type;
+    if (type === Rating || type === Segmented || type === ColorPicker || type === ImageDrop || type === MoodPicker || type === RadioPills) {
+      found = true;
+      return;
+    }
+    const nested = (child.props as { children?: ReactNode }).children;
+    if (nested && containsGroupControl(nested)) found = true;
+  });
+  return found;
 }
 
 function assignFieldControl(node: ReactNode, field: FieldA11y, assigned: { current: boolean }): ReactNode {
@@ -165,7 +189,7 @@ export function Modal({
       >
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
-          <button className="btn btn-ghost btn-icon spacer" onClick={onClose} aria-label="Cerrar">
+          <button className="btn btn-ghost btn-icon spacer" onClick={onClose} aria-label="Cerrar" title="Cerrar">
             <X size={17} aria-hidden="true" />
           </button>
         </div>
@@ -183,11 +207,14 @@ export function Field({
   label,
   hint,
   error,
+  group,
   children,
 }: {
   label: string;
   hint?: string;
   error?: string;
+  /** Controles compuestos (radiogroup, dropzone): la leyenda no activa un botón. */
+  group?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
@@ -196,14 +223,21 @@ export function Field({
   const errorId = error ? `${id}-error` : undefined;
   const field = { id, labelId, describedBy: describedBy(hintId, errorId) };
   const assigned = { current: false };
+  const grouped = group ?? containsGroupControl(children);
 
   return (
     <FieldContext.Provider value={field}>
       <div className="field">
-        <label id={labelId} htmlFor={id}>
-          {label}
-        </label>
-        {assignFieldControl(children, field, assigned)}
+        {grouped ? (
+          <span className="field-caption" id={labelId}>
+            {label}
+          </span>
+        ) : (
+          <label id={labelId} htmlFor={id}>
+            {label}
+          </label>
+        )}
+        {grouped ? children : assignFieldControl(children, field, assigned)}
         {hint && (
           <span className="field-hint" id={hintId}>
             {hint}
@@ -351,7 +385,7 @@ export function TagInput({
         {tags.map((tag) => (
           <span className="tag" key={tag}>
             {tag}
-            <button type="button" onClick={() => onChange(tags.filter((t) => t !== tag))} aria-label={`Quitar ${tag}`}>
+            <button type="button" onClick={() => onChange(tags.filter((t) => t !== tag))} aria-label={`Quitar ${tag}`} title={`Quitar ${tag}`}>
               <X size={11} aria-hidden="true" />
             </button>
           </span>
@@ -405,6 +439,10 @@ function moveRadio<T>(
   else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % values.length;
   else next = index <= 0 ? values.length - 1 : index - 1;
   onChange(values[next]);
+  const group = event.currentTarget;
+  requestAnimationFrame(() => {
+    group.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+  });
 }
 
 export function Rating({
@@ -434,11 +472,11 @@ export function Rating({
       {values.map((n) => (
         <button
           key={n}
-          id={n === tabValue ? field?.id : undefined}
           type="button"
           role="radio"
           aria-checked={value === n}
           aria-label={`${n} de ${max}`}
+          title={`${n} de ${max}`}
           tabIndex={n === tabValue ? 0 : -1}
           className={value !== null && n <= value ? 'on' : ''}
           onClick={() => onChange(value === n ? null : n)}
@@ -484,6 +522,7 @@ export function MoodPicker({
             role="radio"
             aria-checked={value === n}
             aria-label={mood.label}
+            title={mood.label}
             tabIndex={n === tabValue ? 0 : -1}
             className={value === n ? 'on' : ''}
             onClick={() => onChange(value === n ? null : n)}
@@ -522,8 +561,8 @@ export function ImageDrop({ onAdd }: { onAdd: (urls: string[]) => void }) {
   return (
     <button
       type="button"
-      id={field?.id}
       className={over ? 'dropzone over' : 'dropzone'}
+      aria-labelledby={field?.labelId}
       aria-describedby={field?.describedBy}
       onDragOver={(e) => {
         e.preventDefault();
@@ -562,11 +601,12 @@ export function Thumbs({
             className="thumb-open"
             onClick={() => onOpen?.(url)}
             aria-label={`Ver captura ${index + 1}`}
+            title={`Ver captura ${index + 1}`}
           >
             <img src={url} alt="" />
           </button>
           {onRemove && (
-            <button type="button" onClick={() => onRemove(url)} aria-label={`Quitar captura ${index + 1}`}>
+            <button type="button" onClick={() => onRemove(url)} aria-label={`Quitar captura ${index + 1}`} title={`Quitar captura ${index + 1}`}>
               <Trash2 size={11} aria-hidden="true" />
             </button>
           )}
@@ -582,8 +622,8 @@ export function Lightbox({ src, onClose, alt = 'Captura ampliada' }: { src: stri
   const openerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  rememberOpener();
-  if (!openerRef.current) openerRef.current = lastOpener;
+  rememberLightboxOpener();
+  if (!openerRef.current) openerRef.current = lastLightboxOpener;
 
   useEffect(() => {
     const root = document.getElementById('root');
@@ -619,7 +659,7 @@ export function Lightbox({ src, onClose, alt = 'Captura ampliada' }: { src: stri
       tabIndex={-1}
       onClick={onClose}
     >
-      <button ref={closeRef} type="button" className="btn lightbox-close" onClick={onClose} aria-label="Cerrar captura">
+      <button ref={closeRef} type="button" className="btn lightbox-close" onClick={onClose} aria-label="Cerrar captura" title="Cerrar captura">
         <X size={17} aria-hidden="true" />
         Cerrar
       </button>
@@ -710,7 +750,6 @@ export function Segmented<T extends string>({
       {options.map((option) => (
         <button
           key={option.value}
-          id={option.value === tabValue ? field?.id : undefined}
           type="button"
           role="radio"
           aria-checked={value === option.value}
@@ -797,11 +836,11 @@ export function ColorPicker({
       {colors.map((color) => (
         <button
           key={color}
-          id={color === (colors.includes(value) ? value : colors[0]) ? field?.id : undefined}
           type="button"
           role="radio"
           aria-checked={value === color}
           aria-label={COLOR_NAMES[color] ?? color}
+          title={COLOR_NAMES[color] ?? color}
           tabIndex={color === (colors.includes(value) ? value : colors[0]) ? 0 : -1}
           onClick={() => onChange(color)}
           style={{

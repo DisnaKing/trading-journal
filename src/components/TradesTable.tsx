@@ -139,6 +139,7 @@ export function TradesTable({
                           onOpen(trade);
                         }}
                         aria-label={`Ver detalle de ${trade.symbol}`}
+                        title={`Ver detalle de ${trade.symbol}`}
                       >
                         <Eye size={13} />
                       </button>
@@ -150,6 +151,7 @@ export function TradesTable({
                         onEdit(trade);
                       }}
                       aria-label={`Editar ${trade.symbol}`}
+                      title={`Editar ${trade.symbol}`}
                     >
                       <Pencil size={13} />
                     </button>
@@ -202,7 +204,7 @@ export function TradeChip({
         {money(trade.pnl, currency)}
       </span>
       {onOpen && (
-        <button className="btn btn-ghost btn-icon" onClick={onOpen} aria-label={`Ver operación ${trade.symbol}`}>
+        <button className="btn btn-ghost btn-icon" onClick={onOpen} aria-label={`Ver operación ${trade.symbol}`} title={`Ver operación ${trade.symbol}`}>
           <Eye size={14} />
         </button>
       )}
