@@ -38,6 +38,19 @@ export function signedMoney(value: number, currency: Currency = 'EUR') {
   return (value > 0 ? '+' : '') + money(value, currency);
 }
 
+/** Importe corto con espacio normal, para poder saltar de linea antes del simbolo. */
+export function calendarMoney(value: number, currency: Currency = 'EUR') {
+  return moneyShort(value, currency).replace(/[\u00a0\u202f]/g, ' ');
+}
+
+/** Separa cifra y simbolo sin perder el espacio de la convencion es-ES (`+10.112 €`, `+10.112 US$`). */
+export function splitCalendarMoney(value: number, currency: Currency = 'EUR') {
+  const text = calendarMoney(value, currency);
+  const split = text.lastIndexOf(' ');
+  if (split < 0) return { amount: text, symbol: '', text };
+  return { amount: text.slice(0, split), symbol: text.slice(split + 1), text };
+}
+
 export function percent(value: number, decimals = 2) {
   if (!Number.isFinite(value)) return '—';
   return `${value > 0 ? '+' : ''}${value.toFixed(decimals).replace('.', ',')} %`;

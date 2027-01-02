@@ -927,7 +927,6 @@ html[data-reduce-motion='true'] *::after {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.25em;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -972,7 +971,6 @@ html[data-reduce-motion='true'] *::after {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.25em;
   white-space: normal;
 }
 .cal-week-sub {
