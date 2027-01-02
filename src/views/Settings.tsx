@@ -177,7 +177,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
           <span className="card-sub spacer">Todo se guarda en tu ordenador, nada sale de aquí</span>
         </div>
 
-        <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(4, 1fr)', borderTop: 'none', paddingTop: 0 }}>
+        <div className="mini-stats" style={{ borderTop: 'none', paddingTop: 0 }}>
           <div className="mini-stat">
             <span className="k">Cuentas</span>
             <span className="v">{counts.accounts}</span>

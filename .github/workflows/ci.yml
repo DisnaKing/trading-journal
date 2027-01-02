@@ -19,6 +19,7 @@ jobs:
       - run: npm run lint:a11y
       - run: npx playwright install --with-deps chromium
       - run: npm run a11y:axe
+      - run: npm run a11y:reflow
 
   pack:
     runs-on: windows-latest

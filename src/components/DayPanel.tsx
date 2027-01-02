@@ -28,7 +28,7 @@ export function DayPanel({
         <span className="card-sub spacer">{account ? account.name : 'Todas las cuentas'}</span>
       </div>
 
-      <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)', borderTop: 'none', paddingTop: 0 }}>
+      <div className="mini-stats" style={{ borderTop: 'none', paddingTop: 0 }}>
         <div className="mini-stat">
           <span className="k">Resultado de hoy</span>
           <span className={`v ${status.pnl > 0 ? 'pos' : status.pnl < 0 ? 'neg' : ''}`}>

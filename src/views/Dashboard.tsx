@@ -330,7 +330,7 @@ export function Dashboard({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <DayHighlight label="Mejor día" stat={bestDay} currency={currency} good />
             <DayHighlight label="Peor día" stat={worstDay} currency={currency} />
-            <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            <div className="mini-stats">
               <div className="mini-stat">
                 <span className="k">Media por operación</span>
                 <span className={`v ${metrics.expectancy >= 0 ? 'pos' : 'neg'}`}>
@@ -346,7 +346,7 @@ export function Dashboard({
                 <span className="v neg">{metrics.losses ? money(-metrics.avgLoss, currency, 0) : '—'}</span>
               </div>
             </div>
-            <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            <div className="mini-stats">
               <div className="mini-stat">
                 <span className="k">Comisiones pagadas</span>
                 <span className="v">{money(metrics.totalFees, currency, 0)}</span>

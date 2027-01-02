@@ -50,4 +50,6 @@ test('los avisos, atajos y ajustes de la fase 4 estan en el codigo', () => {
   assert.match(css, /zoom: var\(--ui-zoom/);
   assert.match(css, /--app-h: calc\(100vh \/ var\(--ui-zoom, 1\)\)/);
   assert.match(css, /height: var\(--app-h\)/);
+  assert.match(css, /@container main \(max-width: 980px\)/);
+  assert.match(css, /overflow-x: hidden/);
 });
