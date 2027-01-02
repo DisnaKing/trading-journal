@@ -12,6 +12,8 @@
     "dist": "node scripts/dist.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./tests/register-ts.mjs --test \"tests/**/*.test.*\"",
+    "lint:a11y": "node --require ./scripts/eslint-ts6.cjs ./node_modules/eslint/bin/eslint.js \"src/**/*.{ts,tsx}\"",
+    "a11y:axe": "node scripts/a11y-axe.mjs",
     "icon": "node scripts/make-icon.mjs"
   },
   "build": {
@@ -57,12 +59,19 @@
   "devDependencies": {
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@typescript-eslint/parser": "^8.79.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "axe-core": "^4.14.1",
     "concurrently": "^10.0.5",
     "cross-env": "^10.1.0",
     "electron": "^44.4.3",
     "electron-builder": "^26.15.3",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "globals": "^17.15.1",
+    "playwright": "^1.66.1",
     "typescript": "^7.0.2",
+    "typescript-for-eslint": "npm:typescript@^6.0.3",
     "vite": "^8.3.0",
     "wait-on": "^9.1.0"
   }

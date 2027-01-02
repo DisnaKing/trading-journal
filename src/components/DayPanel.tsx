@@ -92,7 +92,7 @@ export function DayPanel({
       )}
 
       {(status.warnings.length > 0 || hot) && status.warnings.length > 0 && (
-        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div role="alert" style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {status.warnings.map((warning) => (
             <div key={warning} className="row" style={{ gap: 8, fontSize: 12.5, alignItems: 'flex-start' }}>
               <CircleAlert size={14} className="warn" style={{ flexShrink: 0, marginTop: 2 }} />

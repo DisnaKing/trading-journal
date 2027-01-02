@@ -104,9 +104,13 @@ export function EquityChart({
         {announcement}
       </div>
       <div
-        role="img"
+        role="slider"
         tabIndex={0}
         aria-label={summary}
+        aria-valuemin={0}
+        aria-valuemax={points.length - 1}
+        aria-valuenow={hover ?? points.length - 1}
+        aria-valuetext={hover === null ? summary : pointText(hover)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
             event.preventDefault();

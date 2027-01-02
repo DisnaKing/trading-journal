@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, Download, FolderOpen, RefreshCw, Upload, Sparkles } from 'lucide-react';
 import { Segmented } from '../components/ui';
+import { MAX_FONT_SCALE, MIN_FONT_SCALE, normalizeFontScale } from '../lib/a11ySettings';
 import { useStore } from '../store';
 import { storage, isElectron } from '../lib/storage';
 import { seedDemoData } from '../lib/demo';
@@ -80,6 +81,47 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
             />
           </div>
         </div>
+        <div className="row" style={{ marginTop: 14 }}>
+          <label className="dim" htmlFor="font-scale" style={{ fontSize: 13 }}>
+            Tamaño de la interfaz
+          </label>
+          <div className="spacer row" style={{ gap: 10 }}>
+            <input
+              id="font-scale"
+              type="range"
+              min={MIN_FONT_SCALE}
+              max={MAX_FONT_SCALE}
+              step={10}
+              value={normalizeFontScale(db.settings.fontScale)}
+              onChange={(e) => updateSettings({ fontScale: normalizeFontScale(e.target.value) })}
+            />
+            <span className="num">{normalizeFontScale(db.settings.fontScale)} %</span>
+          </div>
+        </div>
+        <label className="row" style={{ marginTop: 12, gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={db.settings.reduceMotion === true}
+            onChange={(e) => updateSettings({ reduceMotion: e.target.checked })}
+          />
+          <span>Reducir animaciones</span>
+        </label>
+        <label className="row" style={{ marginTop: 10, gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={db.settings.highContrast === true}
+            onChange={(e) => updateSettings({ highContrast: e.target.checked })}
+          />
+          <span>Alto contraste</span>
+        </label>
+        <label className="row" style={{ marginTop: 10, gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={db.settings.colorBlind === true}
+            onChange={(e) => updateSettings({ colorBlind: e.target.checked })}
+          />
+          <span>Modo para daltonismo: ganancias en azul y pérdidas en naranja, con el signo</span>
+        </label>
       </div>
 
       <div className="card">

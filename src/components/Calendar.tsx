@@ -156,6 +156,7 @@ export function Calendar({
       <div
         className="calendar"
         role="grid"
+        tabIndex={-1}
         aria-label={`Calendario de ${monthName(month)} ${year}`}
         ref={gridRef}
         onKeyDown={onGridKey}

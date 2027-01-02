@@ -214,7 +214,7 @@ export function BacktestForm({
           <Field label="Nombre de la sesión">
             <input
               className="input"
-              autoFocus
+              data-autofocus
               placeholder="Breakout NQ — septiembre"
               value={form.name}
               onChange={(e) => set('name', e.target.value)}

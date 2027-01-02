@@ -20,6 +20,10 @@ test('migra data.json antiguo: catálogo, estrategia por operación y PnL autom�
   assert.deepEqual(migrated.trades.find((t) => t.id === 'trd_auto_nq')?.mistakeTags, []);
   assert.equal(migrated.missedTrades.length, 0);
   assert.ok(migrated.settings.preSessionTemplate.length > 0);
+  assert.equal(migrated.settings.fontScale, 100);
+  assert.equal(migrated.settings.reduceMotion, false);
+  assert.equal(migrated.settings.highContrast, false);
+  assert.equal(migrated.settings.colorBlind, false);
   assert.ok(migrated.instruments.length >= 4);
   assert.ok(findInstrument(migrated.instruments, 'NQ'));
   assert.ok(findInstrument(migrated.instruments, 'EURUSD'));
