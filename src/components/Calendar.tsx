@@ -3,21 +3,16 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Currency } from '../types';
 import { type DayStat, monthGrid, sumDays } from '../lib/calc';
 import { equivalentDay, moveMonthDay } from '../lib/calendarNav';
-import { longDate, money, moneyShort, monthName, percent, WEEKDAYS } from '../lib/format';
-
-/** El espacio duro del importe impide partir la linea; en la celda se puede saltar antes del simbolo. */
-function calendarMoney(value: number, currency: Currency) {
-  return moneyShort(value, currency).replace(/[\u00a0\u202f]/g, ' ');
-}
+import { longDate, money, monthName, percent, splitCalendarMoney, WEEKDAYS } from '../lib/format';
 
 function CalendarMoney({ value, currency, className }: { value: number; currency: Currency; className: string }) {
-  const text = calendarMoney(value, currency);
-  const split = text.lastIndexOf(' ');
-  if (split < 0) return <span className={className}>{text}</span>;
+  const { amount, symbol } = splitCalendarMoney(value, currency);
+  if (!symbol) return <span className={className}>{amount}</span>;
   return (
     <span className={className}>
-      <span>{text.slice(0, split)}</span>
-      <span className="cal-currency">{text.slice(split + 1)}</span>
+      <span>{amount}</span>
+      <span className="cal-space"> </span>
+      <span className="cal-currency">{symbol}</span>
     </span>
   );
 }
