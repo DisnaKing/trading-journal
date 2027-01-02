@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Star, Check, Plus, ImagePlus, Trash2 } from 'lucide-react';
+import { claimDialogFocus, restoreOpener } from '../lib/focusRestore';
 import { formatForInput, numberHint, parseNumber, type NumberKind } from '../lib/numbers';
 import { imagesFromDataTransfer, storage, storeImage } from '../lib/storage';
 
@@ -60,22 +61,6 @@ function rememberOpener() {
   if (!(active instanceof HTMLElement)) return;
   if (active.closest('[role="dialog"], [data-lightbox]')) return;
   lastOpener = active;
-}
-
-let focusRestoreToken = 0;
-
-function restoreOpener(opener: HTMLElement | null) {
-  const token = ++focusRestoreToken;
-  queueMicrotask(() => {
-    // StrictMode desmonta y vuelve a montar: una restauración vieja no debe
-    // robar el foco al diálogo que acaba de abrirse otra vez.
-    if (token !== focusRestoreToken) return;
-    if (opener?.isConnected) opener.focus();
-  });
-}
-
-function claimDialogFocus() {
-  focusRestoreToken++;
 }
 
 let lastLightboxOpener: HTMLElement | null = null;

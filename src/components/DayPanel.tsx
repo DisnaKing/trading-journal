@@ -61,6 +61,12 @@ export function DayPanel({
                 </span>
               </div>
               <div
+                role="meter"
+                aria-label={limit.label}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(Math.min(100, Math.max(0, limit.ratio * 100)))}
+                aria-valuetext={limit.detail}
                 style={{
                   height: 6,
                   borderRadius: 99,

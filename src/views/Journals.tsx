@@ -232,7 +232,7 @@ function JournalCard({
   const moodText = moodLabel(journal.mood);
 
   return (
-    <div className="journal-card" onClick={onOpen} role="button" tabIndex={0}>
+    <article className="journal-card">
       <div className="row" style={{ gap: 7 }}>
         <span className="faint" style={{ fontSize: 11 }}>
           <CalendarDays size={11} style={{ verticalAlign: -1, marginRight: 4 }} />
@@ -246,11 +246,8 @@ function JournalCard({
         )}
         <button
           className="btn btn-ghost btn-icon spacer"
-          style={{ padding: 3, color: journal.pinned ? 'var(--amber)' : 'var(--text-faint)' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePin();
-          }}
+          style={{ padding: 6, minWidth: 32, minHeight: 32, color: journal.pinned ? 'var(--amber)' : 'var(--text-faint)' }}
+          onClick={onTogglePin}
           aria-label={journal.pinned ? 'Quitar de destacados' : 'Destacar'}
           title={journal.pinned ? 'Quitar de destacados' : 'Destacar'}
         >
@@ -258,14 +255,18 @@ function JournalCard({
         </button>
       </div>
 
-      <h2>{journal.title || 'Sin título'}</h2>
+      <h2>
+        <button type="button" className="journal-open" onClick={onOpen}>
+          {journal.title || 'Sin título'}
+        </button>
+      </h2>
       {excerpt && <p className="journal-excerpt">{excerpt}</p>}
 
       <div className="journal-meta">
         {images.length > 0 && (
           <span className="journal-thumbs">
-            {images.map((block) => (
-              <img key={block.id} src={block.src} alt="" />
+            {images.map((block, index) => (
+              <img key={block.id} src={block.src} alt={`Captura ${index + 1} de ${journal.title || 'la entrada'}`} />
             ))}
           </span>
         )}
@@ -281,7 +282,7 @@ function JournalCard({
         )}
         {accountName && <span className="spacer faint">{accountName}</span>}
       </div>
-    </div>
+    </article>
   );
 }
 

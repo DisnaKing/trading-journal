@@ -39,22 +39,26 @@ export function TradesTable({
     return list;
   }, [trades, sort, asc]);
 
+  const toggleSort = (key: SortKey) => {
+    if (sort === key) setAsc((v) => !v);
+    else {
+      setSort(key);
+      setAsc(false);
+    }
+  };
+
   const header = (key: SortKey, label: string, right = false) => (
     <th
       scope="col"
+      aria-sort={sort === key ? (asc ? 'ascending' : 'descending') : 'none'}
       className={`sortable${right ? ' right' : ''}`}
-      onClick={() => {
-        if (sort === key) setAsc((v) => !v);
-        else {
-          setSort(key);
-          setAsc(false);
-        }
-      }}
     >
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-        {label}
-        {sort === key && (asc ? <ArrowUp size={11} /> : <ArrowDown size={11} />)}
-      </span>
+      <button type="button" className="th-sort" onClick={() => toggleSort(key)}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+          {label}
+          {sort === key && (asc ? <ArrowUp size={11} aria-hidden="true" /> : <ArrowDown size={11} aria-hidden="true" />)}
+        </span>
+      </button>
     </th>
   );
 
@@ -92,10 +96,23 @@ export function TradesTable({
                 style={{ cursor: 'pointer' }}
               >
                 <td>
-                  <div>{shortDate(tradeDay(trade))}</div>
-                  <div className="faint" style={{ fontSize: 11 }}>
-                    {timeOnly(trade.openedAt)}
-                  </div>
+                  <button
+                    type="button"
+                    className="row-open"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (onOpen) onOpen(trade);
+                      else onEdit(trade);
+                    }}
+                  >
+                    <span>{shortDate(tradeDay(trade))}</span>
+                    <span className="faint" style={{ fontSize: 11 }}>
+                      {timeOnly(trade.openedAt)}
+                    </span>
+                    <span className="sr-only">
+                      {trade.symbol}, {shortDate(tradeDay(trade))}
+                    </span>
+                  </button>
                 </td>
                 <td>
                   <span className="sym">{trade.symbol}</span>

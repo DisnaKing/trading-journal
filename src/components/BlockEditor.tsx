@@ -190,7 +190,7 @@ export function BlockEditor({
 
           {block.type === 'image' && block.src && (
             <div className="block-image">
-              <img src={block.src} alt={block.caption || ''} onClick={() => setZoom(block.src!)} />
+              <img src={block.src} alt={block.caption || 'Captura del diario'} onClick={() => setZoom(block.src!)} />
               <input
                 aria-label="Pie de foto"
                 placeholder="Añade un pie de foto"
