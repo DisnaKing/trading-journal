@@ -1764,3 +1764,212 @@ div[role='img'] {
 
 .number-hint { font-size: 11px; color: var(--text-dim); }
 .number-hint.bad { color: var(--red-text); }
+
+/* ======================== Asistente de operación ======================== */
+
+.modal-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.modal-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+.trade-wizard-required {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.modal-backdrop:has(.modal.trade-wizard) {
+  padding: 8px 12px;
+  align-items: center;
+}
+.modal.trade-wizard {
+  max-width: 1080px;
+  height: min(760px, calc(100vh - 16px));
+  max-height: calc(100vh - 16px);
+}
+.modal.trade-wizard .modal-head {
+  padding: 10px 16px;
+}
+.modal.trade-wizard .modal-body {
+  padding: 10px 16px 12px;
+  gap: 8px;
+  overflow: hidden;
+}
+.modal.trade-wizard .modal-foot {
+  padding: 10px 16px;
+}
+.trade-wizard-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  height: 100%;
+}
+.trade-wizard-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.trade-wizard-count {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.trade-wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+}
+.trade-wizard-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-control);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.trade-wizard-steps button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 650;
+}
+.trade-wizard-steps button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.trade-wizard-index {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  font-size: 10px;
+  font-weight: 700;
+}
+.trade-wizard-shots {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.trade-wizard-step-title {
+  margin: 0;
+  font-size: 14px;
+}
+.trade-wizard-step-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.trade-wizard-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.trade-wizard-step[hidden] {
+  display: none;
+}
+.trade-wizard-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.trade-wizard-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.trade-wizard-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.trade-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+}
+.trade-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.trade-summary-label {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.trade-summary strong {
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.trade-summary-origin {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.trade-summary-adjust {
+  justify-self: end;
+}
+.trade-wizard-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+}
+.trade-wizard-checklist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.modal.trade-wizard .textarea {
+  min-height: 72px;
+  resize: none;
+}
+.modal.trade-wizard .dropzone {
+  padding: 12px;
+}
+.modal.trade-wizard .form-grid {
+  gap: 10px;
+}
+.modal.trade-wizard .field {
+  gap: 4px;
+}
+@media (max-width: 1100px) {
+  .trade-wizard-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .trade-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .trade-summary-adjust {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
