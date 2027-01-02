@@ -126,16 +126,22 @@ function assignFieldControl(node: ReactNode, field: FieldA11y, assigned: { curre
 
 export function Modal({
   title,
+  subtitle,
+  headerExtra,
   onClose,
   children,
   footer,
   wide,
+  className,
 }: {
   title: string;
+  subtitle?: ReactNode;
+  headerExtra?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  className?: string;
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -177,14 +183,18 @@ export function Modal({
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={dialogRef}
-        className={wide ? 'modal wide' : 'modal'}
+        className={[wide ? 'modal wide' : 'modal', className].filter(Boolean).join(' ')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
       >
         <div className="modal-head">
-          <h2 id={titleId}>{title}</h2>
+          <div className="modal-head-text">
+            <h2 id={titleId}>{title}</h2>
+            {subtitle ? <p className="modal-subtitle">{subtitle}</p> : null}
+          </div>
+          {headerExtra}
           <button className="btn btn-ghost btn-icon spacer" onClick={onClose} aria-label="Cerrar" title="Cerrar">
             <X size={17} aria-hidden="true" />
           </button>
