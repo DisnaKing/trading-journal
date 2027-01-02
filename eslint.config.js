@@ -1,14 +1,19 @@
 import jsxA11y from 'eslint-plugin-jsx-a11y';
-import tsParser from '@typescript-eslint/parser';
+import babelParser from '@babel/eslint-parser';
 import globals from 'globals';
 
 export default [
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: {
-      parser: tsParser,
+      parser: babelParser,
       parserOptions: {
-        ecmaFeatures: { jsx: true },
+        requireConfigFile: false,
+        babelOptions: {
+          parserOpts: {
+            plugins: ['jsx', 'typescript'],
+          },
+        },
         sourceType: 'module',
       },
       globals: globals.browser,
