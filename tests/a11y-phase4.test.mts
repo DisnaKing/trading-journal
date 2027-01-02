@@ -20,6 +20,9 @@ test('las copias antiguas reciben los ajustes de accesibilidad por defecto', () 
   assert.equal(normalizeFontScale(180), 150);
   assert.equal(normalizeFontScale(40), 100);
   assert.equal(normalizeFontScale('130'), 130);
+  assert.equal(normalizeFontScale({ toString: null }), 100);
+  assert.equal(normalizeFontScale(null), 100);
+  assert.equal(normalizeFontScale(undefined), 100);
 });
 
 test('los avisos, atajos y ajustes de la fase 4 estan en el codigo', () => {
@@ -30,6 +33,7 @@ test('los avisos, atajos y ajustes de la fase 4 estan en el codigo', () => {
   const settings = read('src/views/Settings.tsx');
   const css = read('src/styles.css');
   assert.match(app, /role="status"/);
+  assert.match(app, /if \(dialogOpen\(\)\) return;/);
   assert.match(app, /dialogOpen\(\)/);
   assert.match(app, /F1/);
   assert.match(ui, /8000/);
@@ -44,4 +48,6 @@ test('los avisos, atajos y ajustes de la fase 4 estan en el codigo', () => {
   assert.match(css, /data-contrast='high'/);
   assert.match(css, /data-reduce-motion='true'/);
   assert.match(css, /zoom: var\(--ui-zoom/);
+  assert.match(css, /--app-h: calc\(100vh \/ var\(--ui-zoom, 1\)\)/);
+  assert.match(css, /height: var\(--app-h\)/);
 });

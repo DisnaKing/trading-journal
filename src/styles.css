@@ -10,6 +10,9 @@
    ============================================================ */
 
 :root {
+  --ui-zoom: 1;
+  --app-h: calc(100vh / var(--ui-zoom, 1));
+  --app-w: calc(100vw / var(--ui-zoom, 1));
   /* --- Superficies: el negro puro es el sello del estilo; las capas
          suben en luminancia, no con sombras. --- */
   --bg: #000000;
@@ -93,7 +96,8 @@ html {
 html,
 body,
 #root {
-  height: 100%;
+  height: var(--app-h);
+  width: var(--app-w);
   margin: 0;
 }
 
@@ -327,8 +331,10 @@ html[data-reduce-motion='true'] *::after {
 .app {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
-  height: 100vh;
+  height: var(--app-h);
+  width: var(--app-w);
   min-width: 0;
+  min-height: 0;
 }
 .sidebar {
   background: var(--surface);
@@ -337,6 +343,7 @@ html[data-reduce-motion='true'] *::after {
   flex-direction: column;
   padding: 16px 12px;
   gap: 3px;
+  min-height: 0;
   overflow-y: auto;
 }
 .sidebar-nav {
@@ -425,10 +432,11 @@ html[data-reduce-motion='true'] *::after {
 }
 
 .main {
-  overflow-y: auto;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .topbar {
@@ -1061,7 +1069,7 @@ table.table {
   width: 100%;
   max-width: 620px;
   margin: auto 0;
-  max-height: calc(100vh - 88px);
+  max-height: calc(var(--app-h) - 88px);
   display: flex;
   flex-direction: column;
 }
@@ -1738,7 +1746,7 @@ table.table {
   top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(720px, calc(100vw - 32px));
+  width: min(720px, calc(var(--app-w) - 32px));
   z-index: 320;
   display: flex;
   flex-direction: column;
@@ -1855,9 +1863,9 @@ div[role='img'] {
   align-items: center;
 }
 .modal.trade-wizard {
-  max-width: 1080px;
-  height: min(760px, calc(100vh - 16px));
-  max-height: calc(100vh - 16px);
+  max-width: min(1080px, calc(var(--app-w) - 24px));
+  height: min(760px, calc(var(--app-h) - 16px));
+  max-height: calc(var(--app-h) - 16px);
 }
 .modal.trade-wizard .modal-head {
   padding: 10px 16px;
@@ -1865,6 +1873,7 @@ div[role='img'] {
 .modal.trade-wizard .modal-body {
   padding: 10px 16px 12px;
   gap: 8px;
+  min-height: 0;
   overflow: hidden;
 }
 .modal.trade-wizard .modal-foot {
@@ -1953,6 +1962,8 @@ div[role='img'] {
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  flex: 1;
+  overflow: auto;
 }
 .trade-wizard-step[hidden] {
   display: none;

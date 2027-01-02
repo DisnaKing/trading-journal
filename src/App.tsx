@@ -113,6 +113,7 @@ export default function App() {
         if (accounts.length || backtestId) openNewTrade();
       }
       if (e.key === 'F1' || (e.key === '?' && !isTypingTarget(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        if (dialogOpen()) return;
         e.preventDefault();
         setShortcutsOpen(true);
       }

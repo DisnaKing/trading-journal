@@ -248,11 +248,11 @@ export interface Settings {
   /** Plantilla de la checklist previa a la sesión. */
   preSessionTemplate: ChecklistItem[];
   /** Escala de la interfaz, de 100 a 150. Ausente en copias antiguas: 100. */
-  fontScale: number;
-  reduceMotion: boolean;
-  highContrast: boolean;
+  fontScale?: number;
+  reduceMotion?: boolean;
+  highContrast?: boolean;
   /** Resultados en azul y naranja; los signos + y − se mantienen. */
-  colorBlind: boolean;
+  colorBlind?: boolean;
 }
 
 /** Cómo se convierte un movimiento de precio en dinero. */

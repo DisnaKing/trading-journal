@@ -5,7 +5,9 @@ export const MIN_FONT_SCALE = 100;
 export const MAX_FONT_SCALE = 150;
 
 export function normalizeFontScale(value: unknown): number {
-  const numeric = typeof value === 'number' ? value : Number(value);
+  let numeric = Number.NaN;
+  if (typeof value === 'number') numeric = value;
+  else if (typeof value === 'string' && value.trim() !== '') numeric = Number(value);
   if (!Number.isFinite(numeric)) return DEFAULT_FONT_SCALE;
   return Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, Math.round(numeric)));
 }
