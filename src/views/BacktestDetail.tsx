@@ -189,6 +189,7 @@ export function BacktestDetail({
         </div>
         <textarea
           className="textarea"
+          aria-label="Conclusiones de la sesión"
           style={{ minHeight: 110 }}
           placeholder="¿Merece la pena llevar esta estrategia a real? ¿Qué ajustarías? ¿En qué condiciones falla?"
           value={backtest.conclusion}

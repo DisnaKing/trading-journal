@@ -258,7 +258,7 @@ export function Dashboard({
               <CalendarDays size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
               {longDate(selectedDay)}
             </h2>
-            <button className="btn btn-sm spacer" onClick={() => writeJournalForDay()} title="Crear la entrada de journal de este día">
+            <button className="btn btn-sm spacer" onClick={() => writeJournalForDay()} aria-label="Crear la entrada de journal de este día" title="Crear la entrada de journal de este día">
               <NotebookPen size={13} /> Journal
             </button>
           </div>

@@ -71,6 +71,7 @@ export function JournalEditor({ id, currency }: { id: string; currency: Currency
       <div className="editor">
         <input
           className="editor-title"
+          aria-label="Título de la entrada"
           placeholder="Título de la entrada"
           value={journal.title}
           onChange={(e) => updateJournal(journal.id, { title: e.target.value })}
@@ -80,6 +81,7 @@ export function JournalEditor({ id, currency }: { id: string; currency: Currency
           <input
             className="input"
             type="date"
+            aria-label="Fecha de la entrada"
             style={{ width: 'auto' }}
             value={journal.date}
             onChange={(e) => updateJournal(journal.id, { date: e.target.value })}
@@ -87,6 +89,7 @@ export function JournalEditor({ id, currency }: { id: string; currency: Currency
 
           <select
             className="select"
+            aria-label="Cuenta asociada"
             style={{ width: 'auto' }}
             value={journal.accountId ?? ''}
             onChange={(e) => updateJournal(journal.id, { accountId: e.target.value || null })}
@@ -112,6 +115,7 @@ export function JournalEditor({ id, currency }: { id: string; currency: Currency
               onChange={(tags) => updateJournal(journal.id, { tags })}
               suggestions={suggestions}
               placeholder="Etiquetas…"
+              label="Etiquetas de la entrada"
             />
           </div>
         </div>

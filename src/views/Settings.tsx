@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Cloud, Download, FolderOpen, Moon, RefreshCw, Sun, Upload, Sparkles } from 'lucide-react';
+import { Cloud, Download, FolderOpen, RefreshCw, Upload, Sparkles } from 'lucide-react';
+import { Segmented } from '../components/ui';
 import { useStore } from '../store';
 import { storage, isElectron } from '../lib/storage';
 import { seedDemoData } from '../lib/demo';
@@ -67,15 +68,16 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
           <span className="dim" style={{ fontSize: 13 }}>
             Tema de la aplicación
           </span>
-          <div className="segmented spacer">
-            <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>
-              <Moon size={13} style={{ verticalAlign: -2, marginRight: 5 }} />
-              Oscuro
-            </button>
-            <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>
-              <Sun size={13} style={{ verticalAlign: -2, marginRight: 5 }} />
-              Claro
-            </button>
+          <div className="spacer">
+            <Segmented
+              label="Tema de la aplicación"
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { value: 'dark', label: 'Oscuro' },
+                { value: 'light', label: 'Claro' },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -90,6 +92,7 @@ export function Settings({ onToast }: { onToast: (message: string) => void }) {
             <div className="row" key={item.id} style={{ gap: 8 }}>
               <input
                 className="input"
+                aria-label={`Paso ${index + 1} de la checklist previa`}
                 value={item.text}
                 onChange={(e) => {
                   const preSessionTemplate = db.settings.preSessionTemplate.map((row, i) =>

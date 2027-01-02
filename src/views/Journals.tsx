@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CalendarDays, NotebookPen, Pin, Plus, Search, X } from 'lucide-react';
 import { useStore } from '../store';
 import { blocksToText, newBlock } from '../components/BlockEditor';
-import { Empty, Modal, moodEmoji } from '../components/ui';
+import { Empty, Modal, moodEmoji, moodLabel } from '../components/ui';
 import { shortDate } from '../lib/format';
 import { todayKey } from '../lib/calc';
 import type { Block, Journal } from '../types';
@@ -130,6 +130,7 @@ export function Journals() {
           <Search size={14} />
           <input
             className="input"
+            aria-label="Buscar en el diario"
             placeholder="Buscar en todas las entradas…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -137,7 +138,7 @@ export function Journals() {
         </div>
 
         {allTags.length > 0 && (
-          <select className="select" style={{ width: 'auto' }} value={tag} onChange={(e) => setTag(e.target.value)}>
+          <select className="select" style={{ width: 'auto' }} aria-label="Filtrar por etiqueta" value={tag} onChange={(e) => setTag(e.target.value)}>
             <option value="">Todas las etiquetas</option>
             {allTags.map((t) => (
               <option key={t} value={t}>
@@ -228,6 +229,7 @@ function JournalCard({
   const images = journal.blocks.filter((b) => b.type === 'image' && b.src).slice(0, 3);
   const excerpt = blocksToText(journal.blocks).slice(0, 220);
   const mood = moodEmoji(journal.mood);
+  const moodText = moodLabel(journal.mood);
 
   return (
     <div className="journal-card" onClick={onOpen} role="button" tabIndex={0}>
@@ -236,7 +238,12 @@ function JournalCard({
           <CalendarDays size={11} style={{ verticalAlign: -1, marginRight: 4 }} />
           {shortDate(journal.date)}
         </span>
-        {mood && <span style={{ fontSize: 13 }}>{mood}</span>}
+        {mood && (
+          <span style={{ fontSize: 13 }}>
+            <span aria-hidden="true">{mood}</span>
+            <span className="sr-only">{moodText}</span>
+          </span>
+        )}
         <button
           className="btn btn-ghost btn-icon spacer"
           style={{ padding: 3, color: journal.pinned ? 'var(--amber)' : 'var(--text-faint)' }}
@@ -244,6 +251,7 @@ function JournalCard({
             e.stopPropagation();
             onTogglePin();
           }}
+          aria-label={journal.pinned ? 'Quitar de destacados' : 'Destacar'}
           title={journal.pinned ? 'Quitar de destacados' : 'Destacar'}
         >
           <Pin size={13} fill={journal.pinned ? 'currentColor' : 'none'} />

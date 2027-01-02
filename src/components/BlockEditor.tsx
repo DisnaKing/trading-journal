@@ -27,6 +27,7 @@ function AutoTextarea({
   onChange,
   className,
   placeholder,
+  label,
   onEnter,
   onBackspaceEmpty,
   autoFocus,
@@ -35,6 +36,7 @@ function AutoTextarea({
   onChange: (value: string) => void;
   className?: string;
   placeholder?: string;
+  label?: string;
   onEnter?: () => void;
   onBackspaceEmpty?: () => void;
   autoFocus?: boolean;
@@ -54,6 +56,7 @@ function AutoTextarea({
       rows={1}
       autoFocus={autoFocus}
       className={`block-text ${className || ''}`}
+      aria-label={label ?? placeholder}
       placeholder={placeholder}
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -137,13 +140,13 @@ export function BlockEditor({
       {blocks.map((block) => (
         <div className="block" key={block.id}>
           <div className="block-handle">
-            <button onClick={() => move(block.id, -1)} title="Subir">
+            <button onClick={() => move(block.id, -1)} aria-label="Subir bloque" title="Subir bloque">
               <ArrowUp size={12} />
             </button>
-            <button onClick={() => move(block.id, 1)} title="Bajar">
+            <button onClick={() => move(block.id, 1)} aria-label="Bajar bloque" title="Bajar bloque">
               <ArrowDown size={12} />
             </button>
-            <button onClick={() => remove(block.id)} title="Eliminar bloque">
+            <button onClick={() => remove(block.id)} aria-label="Eliminar bloque" title="Eliminar bloque">
               <Trash2 size={12} />
             </button>
           </div>
@@ -151,6 +154,7 @@ export function BlockEditor({
           {block.type === 'heading' && (
             <AutoTextarea
               className="heading"
+              label="Título de sección"
               placeholder="Título de sección"
               value={block.text || ''}
               onChange={(text) => update(block.id, { text })}
@@ -160,6 +164,7 @@ export function BlockEditor({
 
           {block.type === 'text' && (
             <AutoTextarea
+              label="Texto del diario"
               placeholder="Escribe aquí… (Mayús+Enter para salto de línea)"
               value={block.text || ''}
               onChange={(text) => update(block.id, { text })}
@@ -170,6 +175,7 @@ export function BlockEditor({
           {block.type === 'quote' && (
             <AutoTextarea
               className="quote"
+              label="Cita"
               placeholder="Una idea que quieras recordar…"
               value={block.text || ''}
               onChange={(text) => update(block.id, { text })}
@@ -186,6 +192,7 @@ export function BlockEditor({
             <div className="block-image">
               <img src={block.src} alt={block.caption || ''} onClick={() => setZoom(block.src!)} />
               <input
+                aria-label="Pie de foto"
                 placeholder="Añade un pie de foto"
                 value={block.caption || ''}
                 onChange={(e) => update(block.id, { caption: e.target.value })}
@@ -268,12 +275,14 @@ function ChecklistBlock({
         <div className={item.done ? 'check-row done' : 'check-row'} key={item.id}>
           <input
             type="checkbox"
+            aria-label={item.text || `Punto ${index + 1} de la checklist`}
             checked={item.done}
             onChange={(e) =>
               setItems(items.map((i) => (i.id === item.id ? { ...i, done: e.target.checked } : i)))
             }
           />
           <AutoTextarea
+            label={`Texto del punto ${index + 1}`}
             placeholder="Regla o tarea…"
             value={item.text}
             onChange={(text) => setItems(items.map((i) => (i.id === item.id ? { ...i, text } : i)))}
@@ -287,7 +296,7 @@ function ChecklistBlock({
               else setItems(items.filter((i) => i.id !== item.id));
             }}
           />
-          <button onClick={() => setItems(items.filter((i) => i.id !== item.id))} title="Quitar">
+          <button onClick={() => setItems(items.filter((i) => i.id !== item.id))} aria-label={`Quitar punto ${index + 1}`} title={`Quitar punto ${index + 1}`}>
             <X size={12} />
           </button>
         </div>
@@ -326,6 +335,7 @@ function TradePicker({
       <input
         className="input"
         autoFocus
+        aria-label="Buscar operación por símbolo"
         placeholder="Buscar por símbolo…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
