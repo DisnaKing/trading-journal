@@ -10,6 +10,18 @@ function calendarMoney(value: number, currency: Currency) {
   return moneyShort(value, currency).replace(/[\u00a0\u202f]/g, ' ');
 }
 
+function CalendarMoney({ value, currency, className }: { value: number; currency: Currency; className: string }) {
+  const text = calendarMoney(value, currency);
+  const split = text.lastIndexOf(' ');
+  if (split < 0) return <span className={className}>{text}</span>;
+  return (
+    <span className={className}>
+      <span>{text.slice(0, split)}</span>
+      <span className="cal-currency">{text.slice(split + 1)}</span>
+    </span>
+  );
+}
+
 function dayDescription(day: string, year: number, stat: DayStat | undefined, currency: Currency, inMonth: boolean) {
   const result = stat
     ? `${stat.pnl > 0 ? 'ganancia' : stat.pnl < 0 ? 'pérdida' : 'sin cambio'} ${money(stat.pnl, currency)}, ${percent(stat.pct)}, ${stat.trades} ${stat.trades === 1 ? 'operación' : 'operaciones'}`
@@ -33,7 +45,7 @@ function DayFace({
       <span className="cal-day">{day}</span>
       {stat ? (
         <>
-          <span className="cal-money">{calendarMoney(stat.pnl, currency)}</span>
+          <CalendarMoney value={stat.pnl} currency={currency} className="cal-money" />
           <span className="cal-pct">
             {stat.pct > 0 ? '+' : ''}
             {stat.pct.toFixed(2).replace('.', ',')} %
@@ -151,7 +163,7 @@ export function Calendar({
       <div className="row" style={{ marginBottom: 12, gap: 16, fontSize: 12.5 }}>
         <span className="faint">Resultado del mes</span>
         <strong className={monthTotal.pnl >= 0 ? 'pos num' : 'neg num'} style={{ fontSize: 15 }}>
-          {calendarMoney(monthTotal.pnl, currency)}
+          <CalendarMoney value={monthTotal.pnl} currency={currency} className="num" />
         </strong>
         <span className="faint num">
           {monthTotal.trades} operaciones · {monthTotal.green} días verdes · {monthTotal.red} rojos
@@ -221,9 +233,11 @@ export function Calendar({
                 <span className="cal-week-label">Sem {weekIndex + 1}</span>
                 {weekTotal.trades > 0 ? (
                   <>
-                    <span className={weekTotal.pnl >= 0 ? 'cal-week-money pos' : 'cal-week-money neg'}>
-                      {calendarMoney(weekTotal.pnl, currency)}
-                    </span>
+                    <CalendarMoney
+                      value={weekTotal.pnl}
+                      currency={currency}
+                      className={weekTotal.pnl >= 0 ? 'cal-week-money pos' : 'cal-week-money neg'}
+                    />
                     <span className="cal-week-sub">{weekTotal.trades} ops</span>
                     <span className="cal-week-sub">
                       {weekTotal.green} días verdes · {weekTotal.red} rojos
