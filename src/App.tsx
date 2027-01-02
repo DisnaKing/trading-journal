@@ -6,6 +6,8 @@ import { Sidebar } from './components/Sidebar';
 import { TradeForm, type TradeDraft } from './components/TradeForm';
 import { RadioPills, Toast } from './components/ui';
 import { Alerts } from './components/Alerts';
+import { Shortcuts, dialogOpen, isTypingTarget } from './components/Shortcuts';
+import { applyA11ySettings } from './lib/a11ySettings';
 import { Dashboard } from './views/Dashboard';
 import { Trades } from './views/Trades';
 import { Accounts } from './views/Accounts';
@@ -59,6 +61,7 @@ export default function App() {
 
   const [editing, setEditing] = useState<Editing>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const previousView = useRef<string | null>(null);
@@ -97,12 +100,22 @@ export default function App() {
     setEditing({ backtestId });
   }, [backtestId]);
 
+  useEffect(() => {
+    applyA11ySettings(db.settings);
+  }, [db.settings]);
+
   // Ctrl+N para registrar una operación sin soltar el teclado.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault();
+        if (dialogOpen()) return;
         if (accounts.length || backtestId) openNewTrade();
+      }
+      if (e.key === 'F1' || (e.key === '?' && !isTypingTarget(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        if (dialogOpen()) return;
+        e.preventDefault();
+        setShortcutsOpen(true);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -292,7 +305,11 @@ export default function App() {
 
       <Alerts />
 
-      {toast && <Toast message={toast} onDone={() => setToast(null)} />}
+      {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
+
+      <div className="toast-region" role="status" aria-live="polite" aria-atomic="true">
+        {toast && <Toast message={toast} onDone={() => setToast(null)} />}
+      </div>
     </div>
   );
 }

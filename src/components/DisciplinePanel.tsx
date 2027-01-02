@@ -59,7 +59,7 @@ export function DisciplinePanel({
           {strategyName && <span className="card-sub spacer">{strategyName}</span>}
         </div>
 
-        <div className="grid-stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: 16 }}>
+        <div className="grid-stats" style={{ marginBottom: 16 }}>
           <Score
             label="Plan seguido"
             icon={<Target size={13} />}
@@ -99,7 +99,7 @@ export function DisciplinePanel({
                 const rate = (check.passed / check.total) * 100;
                 return (
                   <div className="bar-row" key={check.key}>
-                    <span className="label" style={{ width: 150 }} title={check.limit}>
+                    <span className="label" title={check.limit}>
                       {check.label}
                     </span>
                     <span className="bar-track">
@@ -111,10 +111,10 @@ export function DisciplinePanel({
                         }}
                       />
                     </span>
-                    <span className={`value ${gradeClass(rate)}`} style={{ width: 46 }}>
+                    <span className={`value ${gradeClass(rate)}`}>
                       {Math.round(rate)} %
                     </span>
-                    <span className="value faint" style={{ width: 96, fontSize: 11 }}>
+                    <span className="value faint" style={{ fontSize: 11 }}>
                       {check.passed}/{check.total} {check.scope === 'jornada' ? 'días' : 'ops'}
                     </span>
                   </div>
@@ -132,7 +132,7 @@ export function DisciplinePanel({
               paddingTop: 14,
               borderTop: '1px solid var(--border-soft)',
               display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(12rem, 100%), 1fr))',
               gap: 12,
             }}
           >

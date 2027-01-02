@@ -128,7 +128,7 @@ export function TradeDetail({
           </div>
         </div>
 
-        <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        <div className="mini-stats">
           <div className="mini-stat">
             <span className="k">Entrada</span>
             <span className="v num">{fmtNumber(trade.entryPrice, 5).replace(/,?0+$/, '')}</span>
@@ -159,7 +159,7 @@ export function TradeDetail({
           <div className="card-head">
             <h2>Psicología y contexto</h2>
           </div>
-          <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(2, 1fr)', borderTop: 'none', paddingTop: 0 }}>
+          <div className="mini-stats" style={{ borderTop: 'none', paddingTop: 0 }}>
             <div className="mini-stat">
               <span className="k">Emoción antes</span>
               <span className="v">{trade.emotionBefore || '—'}</span>

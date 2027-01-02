@@ -180,7 +180,7 @@ function InstrumentForm({
       >
         <div className="form-grid">
           <Field label="Símbolo">
-            <input className="input" autoFocus value={form.symbol} onChange={(e) => set('symbol', e.target.value.toUpperCase())} />
+            <input className="input" data-autofocus value={form.symbol} onChange={(e) => set('symbol', e.target.value.toUpperCase())} />
           </Field>
           <Field label="Nombre">
             <input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} />

@@ -12,6 +12,7 @@ import {
   type Trade,
 } from '../types';
 import { computePnl, computeRisk } from './calc';
+import { normalizeA11ySettings } from './a11ySettings';
 import { defaultInstruments, findInstrument, multiplierForTrade } from './instruments';
 import { uid } from './id';
 
@@ -31,7 +32,15 @@ export function emptyDatabase(): Database {
     journals: [],
     instruments: defaultInstruments(uid),
     csvMappings: [],
-    settings: { locale: 'es-ES', activeAccountId: null, preSessionTemplate: defaultPreSessionTemplate() },
+    settings: {
+      locale: 'es-ES',
+      activeAccountId: null,
+      preSessionTemplate: defaultPreSessionTemplate(),
+      fontScale: 100,
+      reduceMotion: false,
+      highContrast: false,
+      colorBlind: false,
+    },
   };
 }
 
@@ -245,6 +254,7 @@ export function migrateDb(input: unknown): Database {
   const settingsRaw = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
   const template = normalizeChecklist((settingsRaw as { preSessionTemplate?: unknown }).preSessionTemplate);
   const settings = settingsRaw as { locale?: unknown; activeAccountId?: unknown };
+  const a11y = normalizeA11ySettings(settingsRaw as Record<string, unknown>);
 
   return {
     version: DB_VERSION,
@@ -260,6 +270,7 @@ export function migrateDb(input: unknown): Database {
       locale: typeof settings.locale === 'string' ? settings.locale : 'es-ES',
       activeAccountId: typeof settings.activeAccountId === 'string' ? settings.activeAccountId : null,
       preSessionTemplate: template.length ? template.map((item) => ({ ...item, done: false })) : defaultPreSessionTemplate(),
+      ...a11y,
     },
   };
 }

@@ -307,7 +307,7 @@ function AccountForm({
           <Field label="Nombre">
             <input
               className="input"
-              autoFocus
+              data-autofocus
               placeholder="Cuenta principal"
               value={form.name}
               onChange={(e) => set('name', e.target.value)}

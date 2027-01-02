@@ -28,7 +28,7 @@ export function DayPanel({
         <span className="card-sub spacer">{account ? account.name : 'Todas las cuentas'}</span>
       </div>
 
-      <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)', borderTop: 'none', paddingTop: 0 }}>
+      <div className="mini-stats" style={{ borderTop: 'none', paddingTop: 0 }}>
         <div className="mini-stat">
           <span className="k">Resultado de hoy</span>
           <span className={`v ${status.pnl > 0 ? 'pos' : status.pnl < 0 ? 'neg' : ''}`}>
@@ -92,7 +92,7 @@ export function DayPanel({
       )}
 
       {(status.warnings.length > 0 || hot) && status.warnings.length > 0 && (
-        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div role="alert" style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {status.warnings.map((warning) => (
             <div key={warning} className="row" style={{ gap: 8, fontSize: 12.5, alignItems: 'flex-start' }}>
               <CircleAlert size={14} className="warn" style={{ flexShrink: 0, marginTop: 2 }} />

@@ -180,7 +180,7 @@ export function Modal({
   }, []);
 
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={dialogRef}
         className={[wide ? 'modal wide' : 'modal', className].filter(Boolean).join(' ')}
@@ -468,6 +468,7 @@ export function Rating({
     <div
       className="rating"
       role="radiogroup"
+      tabIndex={-1}
       aria-labelledby={field?.labelId}
       aria-label={field ? undefined : 'Valoración'}
       aria-describedby={field?.describedBy}
@@ -516,6 +517,7 @@ export function MoodPicker({
     <div
       className="mood-picker"
       role="radiogroup"
+      tabIndex={-1}
       aria-label="Cómo me sentí"
       onKeyDown={(event) => moveRadio(event, values, value, (next) => onChange(next))}
     >
@@ -668,13 +670,23 @@ export function Lightbox({ src, onClose, alt = 'Captura ampliada' }: { src: stri
       aria-modal="true"
       aria-label={alt}
       tabIndex={-1}
-      onClick={onClose}
     >
+      <div
+        className="lightbox-dismiss"
+        role="presentation"
+        onClick={onClose}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClose();
+          }
+        }}
+      />
       <button ref={closeRef} type="button" className="btn lightbox-close" onClick={onClose} aria-label="Cerrar captura" title="Cerrar captura">
         <X size={17} aria-hidden="true" />
         Cerrar
       </button>
-      <img src={src} alt={alt} onClick={(e) => e.stopPropagation()} />
+      <img src={src} alt={alt} />
     </div>,
     document.body
   );
@@ -722,14 +734,17 @@ export function Empty({
 
 export function Toast({ message, onDone }: { message: string; onDone: () => void }) {
   useEffect(() => {
-    const timer = setTimeout(onDone, 2200);
+    const timer = setTimeout(onDone, 8000);
     return () => clearTimeout(timer);
   }, [message, onDone]);
 
   return (
     <div className="toast">
-      <Check size={14} className="pos" />
-      {message}
+      <Check size={14} className="pos" aria-hidden="true" />
+      <span>{message}</span>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onDone}>
+        Cerrar
+      </button>
     </div>
   );
 }
@@ -753,6 +768,7 @@ export function Segmented<T extends string>({
     <div
       className="segmented"
       role="radiogroup"
+      tabIndex={-1}
       aria-labelledby={field?.labelId}
       aria-label={field ? undefined : label}
       aria-describedby={field?.describedBy}
@@ -792,6 +808,7 @@ export function RadioPills<T extends string>({
     <div
       className="row wrap"
       role="radiogroup"
+      tabIndex={-1}
       aria-label={label}
       style={{ gap: 6 }}
       onKeyDown={(event) => moveRadio(event, values, values.includes(value) ? value : null, onChange)}
@@ -839,6 +856,7 @@ export function ColorPicker({
     <div
       className="row wrap"
       role="radiogroup"
+      tabIndex={-1}
       aria-labelledby={field?.labelId}
       aria-label={field ? undefined : 'Color'}
       style={{ gap: 6 }}

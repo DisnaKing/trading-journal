@@ -6,13 +6,15 @@ import { money, moneyShort, percent, shortDate } from '../lib/format';
 /** Mide el ancho real del contenedor para dibujar el SVG en pixeles. */
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
-  const [width, setWidth] = useState(640);
+  const [width, setWidth] = useState(320);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
+    const apply = (next: number) => setWidth(Math.max(1, Math.floor(next)));
+    apply(node.clientWidth);
     const observer = new ResizeObserver(([entry]) => {
-      setWidth(Math.max(240, entry.contentRect.width));
+      apply(entry.contentRect.width);
     });
     observer.observe(node);
     return () => observer.disconnect();
@@ -104,9 +106,13 @@ export function EquityChart({
         {announcement}
       </div>
       <div
-        role="img"
+        role="slider"
         tabIndex={0}
         aria-label={summary}
+        aria-valuemin={0}
+        aria-valuemax={points.length - 1}
+        aria-valuenow={hover ?? points.length - 1}
+        aria-valuetext={hover === null ? summary : pointText(hover)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
             event.preventDefault();
@@ -127,6 +133,7 @@ export function EquityChart({
         className="chart"
         width={width}
         height={height}
+        style={{ maxWidth: '100%' }}
         aria-hidden="true"
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => {
@@ -286,7 +293,7 @@ export function BarList({
             {row.pnl > 0 ? '+' : ''}
             {money(row.pnl, currency, 0)}
           </span>
-          <span className="value faint" style={{ width: rich ? 168 : 74, fontSize: 11 }}>
+          <span className="value faint" style={{ fontSize: 11 }}>
             {row.trades} ops · {row.winRate.toFixed(0)}%
             {row.profitFactor !== undefined && (
               <>

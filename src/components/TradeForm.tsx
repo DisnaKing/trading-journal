@@ -133,6 +133,7 @@ export function TradeForm({
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [announcement, setAnnouncement] = useState(() => stepAnnouncement(1));
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const skipTitleFocus = useRef(true);
   const liveState = useRef({ draft, stillOpen, pnlManual, riskManual });
   liveState.current = { draft, stillOpen, pnlManual, riskManual };
@@ -408,15 +409,23 @@ export function TradeForm({
     onSave(payload);
   };
 
-  const onWizardKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onWizardKeyDown = (event: globalThis.KeyboardEvent) => {
     if (event.key !== 'Enter' || event.defaultPrevented) return;
     const target = event.target as HTMLElement;
+    if (!shellRef.current?.contains(target)) return;
     if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON') return;
     if (target.closest('.tag-input-wrap')) return;
     event.preventDefault();
     if (nav.step === 5) void submit();
     else goNext();
   };
+
+  useEffect(() => {
+    const node = shellRef.current;
+    if (!node) return;
+    node.addEventListener('keydown', onWizardKeyDown);
+    return () => node.removeEventListener('keydown', onWizardKeyDown);
+  });
 
   const catalogSymbols = [...new Set([...instruments.map((i) => i.symbol), ...knownSymbols])].sort();
   const activeStrategies = strategies.filter((s) => !s.archived || s.id === draft.strategyId);
@@ -480,7 +489,7 @@ export function TradeForm({
           </>
         }
       >
-        <div className="trade-wizard-shell" onKeyDown={onWizardKeyDown}>
+        <div className="trade-wizard-shell" ref={shellRef}>
           <div className="trade-wizard-progress">
             <p className="trade-wizard-count">Paso {nav.step} de 5</p>
             <ol className="trade-wizard-steps">
@@ -527,7 +536,7 @@ export function TradeForm({
                   <input
                     className="input"
                     list="symbol-list"
-                    autoFocus
+                    data-autofocus
                     placeholder="NQ, MNQ, EURUSD…"
                     value={draft.symbol}
                     aria-required="true"
@@ -798,7 +807,7 @@ export function TradeForm({
             )}
 
             {warnings.length > 0 && (
-              <div className="trade-wizard-warnings">
+              <div className="trade-wizard-warnings" role="alert">
                 {warnings.map((warning) => (
                   <div key={warning} className="row" style={{ gap: 8, fontSize: 12.5, alignItems: 'flex-start' }}>
                     <CircleAlert size={14} className="warn" style={{ flexShrink: 0, marginTop: 2 }} />

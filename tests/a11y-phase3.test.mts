@@ -48,7 +48,7 @@ test('la curva, los limites y las capturas tienen nombre y datos', () => {
   const charts = read('src/components/Charts.tsx');
   const day = read('src/components/DayPanel.tsx');
   const detail = read('src/views/TradeDetail.tsx');
-  assert.match(charts, /role="img"/);
+  assert.match(charts, /role="slider"/);
   assert.match(charts, /máxima caída/);
   assert.match(charts, /Ver datos de la curva/);
   assert.match(charts, /key=\{`\$\{index\}-\$\{point\.day\}`\}/);

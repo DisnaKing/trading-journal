@@ -92,7 +92,7 @@ export function MissedTradeForm({
     >
       <div className="form-grid">
         <Field label="Símbolo">
-          <input className="input" autoFocus value={draft.symbol} onChange={(e) => set('symbol', e.target.value.toUpperCase())} />
+          <input className="input" data-autofocus value={draft.symbol} onChange={(e) => set('symbol', e.target.value.toUpperCase())} />
         </Field>
         <Field label="Dirección">
           <Segmented<Direction>

@@ -274,7 +274,7 @@ function StrategyForm({
             <Field label="Nombre">
               <input
                 className="input"
-                autoFocus
+                data-autofocus
                 placeholder="Ruptura del rango asiático"
                 value={form.name}
                 onChange={(e) => set('name', e.target.value)}

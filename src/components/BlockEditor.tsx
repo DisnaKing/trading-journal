@@ -50,11 +50,14 @@ function AutoTextarea({
     node.style.height = `${node.scrollHeight}px`;
   }, [value]);
 
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus();
+  }, [autoFocus]);
+
   return (
     <textarea
       ref={ref}
       rows={1}
-      autoFocus={autoFocus}
       className={`block-text ${className || ''}`}
       aria-label={label ?? placeholder}
       placeholder={placeholder}
@@ -190,7 +193,9 @@ export function BlockEditor({
 
           {block.type === 'image' && block.src && (
             <div className="block-image">
-              <img src={block.src} alt={block.caption || 'Captura del diario'} onClick={() => setZoom(block.src!)} />
+              <button type="button" className="block-image-open" onClick={() => setZoom(block.src!)}>
+                <img src={block.src} alt={block.caption || 'Captura del diario'} />
+              </button>
               <input
                 aria-label="Pie de foto"
                 placeholder="Añade un pie de foto"
@@ -334,7 +339,6 @@ function TradePicker({
     <Modal title="Enlazar una operación" onClose={onClose}>
       <input
         className="input"
-        autoFocus
         aria-label="Buscar operación por símbolo"
         placeholder="Buscar por símbolo…"
         value={query}

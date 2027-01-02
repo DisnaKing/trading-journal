@@ -274,7 +274,7 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
                     />
                   </span>
                   <span className="value neg">{money(row.cost, currency, 0)}</span>
-                  <span className="value faint" style={{ width: 90, fontSize: 11 }}>
+                  <span className="value faint" style={{ fontSize: 11 }}>
                     {row.trades} ops
                     {row.avgR !== null ? ` · ${row.avgR.toFixed(2).replace('.', ',')} R` : ''}
                   </span>
@@ -285,7 +285,7 @@ export function Stats({ currency, initialBalance }: { currency: Currency; initia
         )}
         {(maeMfe.withMae > 0 || maeMfe.withMfe > 0) && (
           <Panel title="MAE y MFE" sub="Para revisar si el stop y el objetivo están bien puestos">
-            <div className="mini-stats" style={{ gridTemplateColumns: 'repeat(2, 1fr)', borderTop: 'none', paddingTop: 0 }}>
+            <div className="mini-stats" style={{ borderTop: 'none', paddingTop: 0 }}>
               <div className="mini-stat">
                 <span className="k">MAE medio</span>
                 <span className="v">{maeMfe.avgMaeR !== null ? `${fmtNumber(maeMfe.avgMaeR, 2)} R` : '—'}</span>
@@ -374,7 +374,7 @@ function RDistribution({ counts, total }: { counts: { key: string; count: number
               />
             </span>
             <span className="value num">{bucket.count}</span>
-            <span className="value faint num" style={{ width: 52 }}>
+            <span className="value faint num">
               {percent((bucket.count / total) * 100, 0).replace('+', '')}
             </span>
           </div>
