@@ -924,13 +924,19 @@ html[data-reduce-motion='true'] *::after {
   font-variant-numeric: tabular-nums;
   margin-top: auto;
   letter-spacing: -0.02em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.25em;
   white-space: normal;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.cal-currency {
+  white-space: nowrap;
 }
 .cal-pct {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.9;
   white-space: normal;
 }
 .cal-trades {
@@ -963,8 +969,11 @@ html[data-reduce-motion='true'] *::after {
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.25em;
   white-space: normal;
-  overflow-wrap: break-word;
 }
 .cal-week-sub {
   font-size: 10.5px;
@@ -1786,6 +1795,13 @@ table.table {
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.toolbar .select,
+.toolbar .input {
+  max-width: 100%;
+  min-width: 0;
 }
 .search {
   position: relative;

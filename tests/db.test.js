@@ -12,16 +12,37 @@ const readJson = async (f) => JSON.parse(await read(f));
 const exists = (f) => fs.access(f).then(() => true, () => false);
 const sample = (n) => ({ ...db.emptyDb(), trades: Array.from({ length: n }, (_, i) => ({ id: 't' + i })) });
 
-/** Carpeta temporal con userData y una carpeta "nube" hermana. */
+const managersByDir = new Map();
+const createManager = db.createManager.bind(db);
+db.createManager = (options) => {
+  const manager = createManager(options);
+  const list = managersByDir.get(options.userDir) || [];
+  list.push(manager);
+  managersByDir.set(options.userDir, list);
+  return manager;
+};
+
+let sandboxSeq = 0;
+
+/** Carpeta temporal unica con userData y una carpeta "nube" hermana. */
 async function sandbox() {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tj-test-'));
+  sandboxSeq += 1;
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), `tj-test-${process.pid}-${sandboxSeq}-`));
   const userDir = path.join(root, 'userData');
   const cloud = path.join(root, 'nube');
   await fs.mkdir(userDir);
   await fs.mkdir(cloud);
   return { root, userDir, cloud, dirs: db.makeDirs(userDir) };
 }
-const cleanup = (sb) => fs.rm(sb.root, { recursive: true, force: true });
+
+async function cleanup(sb) {
+  const managers = managersByDir.get(sb.userDir) || [];
+  for (const manager of managers) {
+    await manager.settle().catch(() => {});
+  }
+  managersByDir.delete(sb.userDir);
+  await fs.rm(sb.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+}
 
 // Fecha local fija, para que la prueba valga en cualquier zona horaria.
 const at = (y, m, d, h = 12) => () => new Date(y, m - 1, d, h, 0, 0);
@@ -520,6 +541,7 @@ test('Copiar ahora valida el contenido antes de copiar', async () => {
     await fs.writeFile(sb.dirs.dataFile, '{"accounts":[],"trades":[{"id":"t"}]}');
     await m.copyNow();
     assert.equal((await readJson(copy)).trades.length, 1);
+    await m.settle();
   } finally {
     await cleanup(sb);
   }

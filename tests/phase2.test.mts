@@ -276,7 +276,7 @@ test('en escritorio una copia v1, v2 o sin versión carga y migra igual', async 
       assert.equal(migrated.version, 3, item.name);
       assert.equal(migrated.trades[0].pnl, item.pnl, item.name);
     } finally {
-      rmSync(userDir, { recursive: true, force: true });
+      rmSync(userDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     }
   }
 });
