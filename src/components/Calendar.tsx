@@ -5,6 +5,11 @@ import { type DayStat, monthGrid, sumDays } from '../lib/calc';
 import { equivalentDay, moveMonthDay } from '../lib/calendarNav';
 import { longDate, money, moneyShort, monthName, percent, WEEKDAYS } from '../lib/format';
 
+/** El espacio duro del importe impide partir la linea; en la celda se puede saltar antes del simbolo. */
+function calendarMoney(value: number, currency: Currency) {
+  return moneyShort(value, currency).replace(/[\u00a0\u202f]/g, ' ');
+}
+
 function dayDescription(day: string, year: number, stat: DayStat | undefined, currency: Currency, inMonth: boolean) {
   const result = stat
     ? `${stat.pnl > 0 ? 'ganancia' : stat.pnl < 0 ? 'pérdida' : 'sin cambio'} ${money(stat.pnl, currency)}, ${percent(stat.pct)}, ${stat.trades} ${stat.trades === 1 ? 'operación' : 'operaciones'}`
@@ -28,7 +33,7 @@ function DayFace({
       <span className="cal-day">{day}</span>
       {stat ? (
         <>
-          <span className="cal-money">{moneyShort(stat.pnl, currency)}</span>
+          <span className="cal-money">{calendarMoney(stat.pnl, currency)}</span>
           <span className="cal-pct">
             {stat.pct > 0 ? '+' : ''}
             {stat.pct.toFixed(2).replace('.', ',')} %
@@ -146,7 +151,7 @@ export function Calendar({
       <div className="row" style={{ marginBottom: 12, gap: 16, fontSize: 12.5 }}>
         <span className="faint">Resultado del mes</span>
         <strong className={monthTotal.pnl >= 0 ? 'pos num' : 'neg num'} style={{ fontSize: 15 }}>
-          {moneyShort(monthTotal.pnl, currency)}
+          {calendarMoney(monthTotal.pnl, currency)}
         </strong>
         <span className="faint num">
           {monthTotal.trades} operaciones · {monthTotal.green} días verdes · {monthTotal.red} rojos
@@ -217,7 +222,7 @@ export function Calendar({
                 {weekTotal.trades > 0 ? (
                   <>
                     <span className={weekTotal.pnl >= 0 ? 'cal-week-money pos' : 'cal-week-money neg'}>
-                      {moneyShort(weekTotal.pnl, currency)}
+                      {calendarMoney(weekTotal.pnl, currency)}
                     </span>
                     <span className="cal-week-sub">{weekTotal.trades} ops</span>
                     <span className="cal-week-sub">

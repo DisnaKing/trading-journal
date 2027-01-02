@@ -867,8 +867,8 @@ html[data-reduce-motion='true'] *::after {
   padding-bottom: 2px;
 }
 .cal-cell {
-  aspect-ratio: 1.12;
   min-height: 74px;
+  height: auto;
   min-width: 0;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
@@ -924,18 +924,19 @@ html[data-reduce-motion='true'] *::after {
   font-variant-numeric: tabular-nums;
   margin-top: auto;
   letter-spacing: -0.02em;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .cal-pct {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   opacity: 0.9;
-  white-space: nowrap;
+  white-space: normal;
 }
 .cal-trades {
   font-size: 10px;
   color: var(--text-faint);
-  white-space: nowrap;
+  white-space: normal;
 }
 .cal-cell.win .cal-money, .cal-cell.win .cal-pct { color: var(--green-text); }
 .cal-cell.loss .cal-money, .cal-cell.loss .cal-pct { color: var(--red-text); }
@@ -962,7 +963,8 @@ html[data-reduce-motion='true'] *::after {
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .cal-week-sub {
   font-size: 10.5px;
