@@ -930,6 +930,9 @@ html[data-reduce-motion='true'] *::after {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.cal-space {
+  white-space: pre;
+}
 .cal-currency {
   white-space: nowrap;
 }

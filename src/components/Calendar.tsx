@@ -11,7 +11,8 @@ function CalendarMoney({ value, currency, className }: { value: number; currency
   return (
     <span className={className}>
       <span>{amount}</span>
-      <span className="cal-currency"> {symbol}</span>
+      <span className="cal-space"> </span>
+      <span className="cal-currency">{symbol}</span>
     </span>
   );
 }

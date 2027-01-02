@@ -26,6 +26,7 @@ test('el importe del calendario conserva el espacio antes de la moneda', () => {
 
 test('el calendario pinta el espacio antes del simbolo en todos los importes partidos', () => {
   const calendar = readFileSync(join(root, 'src/components/Calendar.tsx'), 'utf8');
-  assert.match(calendar, /className="cal-currency"> \{symbol\}/);
+  assert.match(calendar, /className="cal-space"> <\/span>/);
+  assert.match(calendar, /className="cal-currency">\{symbol\}/);
   assert.equal(calendar.split('<CalendarMoney').length - 1, 3);
 });
