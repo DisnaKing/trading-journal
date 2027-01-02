@@ -153,6 +153,7 @@ export function Calendar({
         </span>
       </div>
 
+      <div className="calendar-wrap">
       <div
         className="calendar"
         role="grid"
@@ -230,6 +231,7 @@ export function Calendar({
             </div>
           );
         })}
+      </div>
       </div>
     </div>
   );
